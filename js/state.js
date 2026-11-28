@@ -1488,3 +1488,7 @@ export function evaluateSmartAlertTriggers(today = localDateStr()) {
 
   return alerts;
 }
+
+// Auto-connect Supabase immediately on module boot
+const __autoBootSupabase = true;
+setTimeout(() => { try { if (typeof initSupabase === "function") initSupabase(); } catch (_) {} }, 100);
