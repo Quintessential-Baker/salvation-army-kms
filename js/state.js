@@ -1281,12 +1281,12 @@ export function getDailyItemBurnRate(itemId, lookbackDays = 45) {
 }
 
 export function computeAccurateOrderSuggestions(hz = 7) {
+  const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
   const today = localDateStr();
   const windowEnd = addDays(today, hz === 1 ? 4 : hz);
   const allDays = serviceDaysBetween(today, windowEnd);
   const useDays = hz === 1 ? allDays.slice(0, 1) : allDays;
 
-  // Only count actual scheduled recipes on the menu calendar (zero guessing/burn padding)
   const plannedDays = useDays.filter(ds => {
     const mp = (state.menuPlan || []).find(m => m.service_date === ds && m.status !== 'SERVED' && m.status !== 'CLOSED');
     return Boolean(mp && mp.recipe_id);
@@ -1295,22 +1295,22 @@ export function computeAccurateOrderSuggestions(hz = 7) {
 
   return (state.items || []).filter(x => !x.discontinued).map(x => {
     const meta = getCatalogMetaForItem(x);
-    const menuNeed = Number((menuDemandMap[x.id] || 0).toFixed(2));
-    const basePar = Number(x.par || 0);
-    const parFloor = hz === 1 ? Math.floor(basePar * 0.25) : basePar;
+    const menuNeed = round2(menuDemandMap[x.id] || 0);
+    const basePar = round2(x.par || 0);
+    const parFloor = hz === 1 ? round2(basePar * 0.25) : basePar;
 
-    // Exact requirement: Scheduled Menu BOM + Par Floor (no historical burn guessing)
-    const totalRequirement = Number((menuNeed + parFloor).toFixed(2));
-    const onHand = Number(x.on_hand || 0);
-    const inTransit = Number(onOrderQty(x.id) || 0);
-    const deficit = Number((totalRequirement - (onHand + inTransit)).toFixed(2));
+    // Exact .00 hundredth requirement: Scheduled Menu BOM + Par Floor
+    const totalRequirement = round2(menuNeed + parFloor);
+    const onHand = round2(x.on_hand || 0);
+    const inTransit = round2(onOrderQty(x.id) || 0);
+    const deficit = round2(totalRequirement - (onHand + inTransit));
 
     if (deficit <= 0) return null;
 
-    // Only suggest when deficit reaches at least 1 full catalog case/unit (never round up partial needs)
-    const packQty = Math.max(1, Number(meta.packQty || 1));
-    const fullUnitsNeeded = Math.floor((deficit + 1e-6) / packQty);
-    if (fullUnitsNeeded < 1) return null;
+    // Only suggest when deficit reaches at least 1 whole catalog case/pack unit
+    const packQty = round2(meta.packQty || 1) || 1;
+    const wholeCaseUnits = Math.floor((deficit + 1e-6) / packQty);
+    if (wholeCaseUnits < 1) return null;
 
     return {
       itemId: x.id,
@@ -1322,8 +1322,9 @@ export function computeAccurateOrderSuggestions(hz = 7) {
       inTransit,
       committed: menuNeed,
       parTarget: parFloor,
+      deficit,
       baseUnit: meta.baseUnit,
-      orderQty: fullUnitsNeeded,
+      orderQty: wholeCaseUnits,
       unit: meta.orderUnit,
       packQty,
       unitPrice: meta.casePrice || meta.unitPrice
