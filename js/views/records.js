@@ -1,4 +1,4 @@
-// js/views/records.js — Section Blank 25-Line Blind Count, Waste & System Backups
+// js/views/records.js — Section Blank 25-Line Blind Count, Waste & System Backups <button type="button" id="btn-reset-1113-inv" class="kms-btn-alt px-2.5 py-1 text-[11px] font-bold ml-2">Wipe &amp; Reload 11-13 Inventory</button>
 
 import { LOCATIONS, normStockUnit, dLabel, esc } from '../utils.js';
 import { state, isMgmtOrHigher, getCatalogMetaForItem } from '../state.js';

@@ -1494,3 +1494,34 @@ export function evaluateSmartAlertTriggers(today = localDateStr()) {
 // Auto-connect Supabase immediately on module boot
 const __autoBootSupabase = true;
 setTimeout(() => { try { if (typeof initSupabase === "function") initSupabase(); } catch (_) {} }, 100);
+
+
+// === RESET & LOAD EXACT 11-13 INVENTORY ===
+export async function resetTo1113Inventory(pushCloud = true) {
+  // Step 1: Wipe all current on-hand values to 0.00
+  (state.items || []).forEach(it => { it.on_hand = 0; });
+
+  // Step 2: Build the exact 76-item 11-13 master inventory
+  const fresh1113 = buildSeedInventory();
+  state.items = fresh1113;
+  state.transactions = [];
+  state.blindAudits = [];
+  if (state.blindDraft) {
+    state.blindDraft.counts = {};
+    state.blindDraft.blankRowsByZone = {};
+  }
+
+  saveState();
+
+  // Step 3: Replace cloud kms_inventory_items with the exact 11-13 list
+  if (pushCloud && sbClient) {
+    try {
+      await sbClient.from("kms_inventory_items").delete().neq("id", "__none__");
+      await syncToSupabase();
+    } catch (e) {
+      console.warn("Cloud 11-13 reset sync note:", e);
+    }
+  }
+  if (onStateRender) onStateRender();
+  return fresh1113.length;
+}

@@ -24,7 +24,7 @@ import {
   updateSyncUI, edgeFetch, rpcLogin, rpcSetPin, pinErrorText,
   randomTempPin, stripLocalPins, requireRelogin,
   syncToSupabase, forceLiveStatus, initSupabase
-, computeAccurateOrderSuggestions, getAlertConfig, buildWeeklyExecutiveDigest, evaluateSmartAlertTriggers } from './state.js';
+, computeAccurateOrderSuggestions, getAlertConfig, buildWeeklyExecutiveDigest, evaluateSmartAlertTriggers, resetTo1113Inventory } from './state.js';
 
 import { renderDashboard } from './views/dashboard.js';
 import { renderStock } from './views/stock.js';
@@ -4859,3 +4859,22 @@ if (!window.__keepSupabaseAlive) {
     }
   }, 15000);
 }
+
+
+// One-time wipe to 0.00 & load exact 11-13 inventory
+setTimeout(async () => {
+  try {
+    if (!localStorage.getItem("kms_wiped_to_1113_v1")) {
+      const count = await resetTo1113Inventory(true);
+      localStorage.setItem("kms_wiped_to_1113_v1", "1");
+      showToast(`Inventory wiped to 0.00 and loaded exact 11-13 list (${count} items).`);
+    }
+  } catch (e) { console.error(e); }
+}, 1800);
+
+document.addEventListener("click", async (e) => {
+  if (e.target.closest("#btn-reset-1113-inv")) {
+    const count = await resetTo1113Inventory(true);
+    showToast(`Reset to exact 11-13 inventory (${count} items)!`);
+  }
+});
