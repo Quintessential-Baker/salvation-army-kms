@@ -33,21 +33,21 @@ export function renderOrders(main) {
           </div>
           <p class="text-xs opacity-75 mt-1">Created ${esc(po.created_at || '')} by ${esc(po.created_by || 'Staff')}${isMgr ? ` · Est. PO Total: <strong>${total.toFixed(2)}</strong> <span class="opacity-75">(editable unit prices)</span>` : ''}</p>
         </div>
-        <div class="flex flex-wrap items-center gap-1.5">
-          ${((!placed && canEditReq) || (placed && isMgr)) ? `<button type="button" data-po-edit="${esc(po.id)}" class="kms-btn-alt px-2.5 py-1.5 text-xs font-bold">${placed ? 'Edit PO' : 'Edit Request'}</button>` : ''}
+        <div class="flex flex-wrap lg:flex-nowrap items-center gap-1 shrink-0">
+          ${((!placed && canEditReq) || (placed && isMgr)) ? `<button type="button" data-po-edit="${esc(po.id)}" class="kms-btn-alt px-2 py-1 text-[11px] font-bold whitespace-nowrap">${placed ? 'Edit PO' : 'Edit'}</button>` : ''}
           ${!placed ? `
-            <div class="flex items-center gap-1 bg-black/5 px-1.5 py-1 rounded-lg border border-[var(--line)]">
-              <select id="po-approver-sel-${esc(po.id)}" class="kms-input text-xs py-1">
+            <div class="flex items-center gap-1 bg-black/5 px-1 py-0.5 rounded-lg border border-[var(--line)]">
+              <select id="po-approver-sel-${esc(po.id)}" class="kms-input text-[11px] py-0.5 max-w-[160px] truncate">
                 <option value="">Select Approver...</option>
                 ${approvers.map(ap => `<option value="${esc(ap.id)}" ${String(po.assigned_approver_id || '') === String(ap.id) ? 'selected' : ''}>${esc(ap.name)} (${esc(ap.role)})${ap.email ? ' — ' + esc(ap.email) : ' (in-app only)'}</option>`).join('')}
               </select>
-              <button type="button" data-po-email="${esc(po.id)}" class="kms-btn-alt px-2.5 py-1 text-xs font-bold">Email Approver</button>
+              <button type="button" data-po-email="${esc(po.id)}" class="kms-btn-alt px-2 py-0.5 text-[11px] font-bold whitespace-nowrap">Email</button>
             </div>
           ` : ''}
-          ${(!placed && isMgr) ? `<button type="button" data-ord-approve="${esc(po.id)}" class="kms-btn-primary px-3 py-1.5 text-xs font-bold">1-Click Approve &amp; Place Order</button>` : ''}
-          ${placed ? `<button type="button" data-ord-recv="${esc(po.id)}" class="kms-btn-primary px-3 py-1.5 text-xs font-bold">Go to Invoice Check-In →</button>` : ''}
-          <button type="button" data-ord-copy="${esc(po.id)}" class="kms-btn-alt px-2.5 py-1.5 text-xs">Copy Order Sheet</button>
-          ${((!placed && canEditReq) || isMgr) ? `<button type="button" data-ord-del="${esc(po.id)}" class="kms-btn-alt px-2.5 py-1.5 text-xs text-red-600">Delete</button>` : ''}
+          ${(!placed && isMgr) ? `<button type="button" data-ord-approve="${esc(po.id)}" class="kms-btn-primary px-2.5 py-1 text-[11px] font-bold whitespace-nowrap">Approve &amp; Place</button>` : ''}
+          ${placed ? `<button type="button" data-ord-recv="${esc(po.id)}" class="kms-btn-primary px-2.5 py-1 text-[11px] font-bold whitespace-nowrap">Invoice Check-In →</button>` : ''}
+          <button type="button" data-ord-copy="${esc(po.id)}" class="kms-btn-alt px-2 py-1 text-[11px] whitespace-nowrap">Copy</button>
+          ${((!placed && canEditReq) || isMgr) ? `<button type="button" data-ord-del="${esc(po.id)}" class="kms-btn-alt px-2 py-1 text-[11px] text-red-600 whitespace-nowrap">Delete</button>` : ''}
         </div>
       </div>
       <div class="overflow-x-auto"><table class="w-full text-xs border-collapse">

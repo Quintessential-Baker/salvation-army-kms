@@ -1300,6 +1300,8 @@ export function computeAccurateOrderSuggestions(hz = 7) {
 
     return {
       itemId: x.id,
+      committed: Number((menuNeed + burnNeed).toFixed(2)),
+      parTarget: parFloor,
       sku: meta.sku,
       cat: meta.cat,
       vendor: meta.vendor,
