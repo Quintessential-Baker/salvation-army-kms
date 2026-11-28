@@ -7,14 +7,18 @@ import {
 } from '../state.js';
 
 function getAlertConfig() {
-  return Object.assign({
-    recipients: ["william.clark@use.salvationarmy.org"],
-    lowStock: true,
-    dailySummary: true,
-    fridayAudit: true,
-    monthlyOrder: true,
-    lastSent: ""
-  }, state.alertConfig || {});
+  try {
+    return Object.assign({
+      recipients: ['william.clark@use.salvationarmy.org'],
+      lowStock: true,
+      dailySummary: true,
+      fridayAudit: true,
+      monthlyOrder: true,
+      lastSent: ''
+    }, (typeof state !== 'undefined' && state && state.alertConfig) || {});
+  } catch (_) {
+    return { recipients: [], lowStock: false, dailySummary: false, fridayAudit: false, monthlyOrder: false, lastSent: '' };
+  }
 }
 
 export function renderUsers(main) {
