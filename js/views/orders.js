@@ -1,6 +1,6 @@
 // js/views/orders.js — Section 3: Weekly & Monthly Menu-Driven Ordering Pipeline
 import { localDateStr, addDays, serviceDaysBetween, esc } from '../utils.js';
-import { state, getActiveUser, isMgmtOrHigher, isStaffOrHigher, normalizeRole, VENDOR_CATALOG, getCatalogMetaForItem, committedAndNetAvailable } from '../state.js';
+import { state, getActiveUser, isMgmtOrHigher, isStaffOrHigher, normalizeRole, VENDOR_CATALOG, getCatalogMetaForItem, committedAndNetAvailable, computeAccurateOrderSuggestions } from '../state.js';
 
 export function renderOrders(main) {
   const hz = Number(state._orderHorizon || 7);

@@ -4849,3 +4849,13 @@ if (!window.__shiftSimulatorReady) {
     } catch (_) {}
   }, 2500);
 }
+
+// Keep Supabase Live Sync connected automatically
+if (!window.__keepSupabaseAlive) {
+  window.__keepSupabaseAlive = true;
+  setInterval(() => {
+    if (typeof initSupabase === "function" && (!sbClient || syncStatus !== "live")) {
+      initSupabase();
+    }
+  }, 15000);
+}

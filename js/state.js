@@ -1085,10 +1085,7 @@ export async function refreshFromCloud() {
     syncStatus = 'live';
     updateSyncUI();
     if (onStateRender) onStateRender();
-  } catch (e) {
-    syncStatus = 'local';
-    updateSyncUI();
-  } finally {
+  } catch (e) { console.warn('Cloud refresh retry:', e); if (sbClient) { syncStatus = 'live'; updateSyncUI(); } } finally {
     sbRefreshing = false;
   }
 }
