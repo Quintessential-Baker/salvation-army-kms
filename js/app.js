@@ -24,7 +24,7 @@ import {
   updateSyncUI, edgeFetch, rpcLogin, rpcSetPin, pinErrorText,
   randomTempPin, stripLocalPins, requireRelogin,
   syncToSupabase, forceLiveStatus, initSupabase
-, computeAccurateOrderSuggestions } from "./state.js";
+, computeAccurateOrderSuggestions, getAlertConfig, buildWeeklyExecutiveDigest, evaluateSmartAlertTriggers } from './state.js';
 
 import { renderDashboard } from './views/dashboard.js';
 import { renderStock } from './views/stock.js';
