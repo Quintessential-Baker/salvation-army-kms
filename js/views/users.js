@@ -4,22 +4,7 @@ import { localDateStr, esc, formatRepeatLabel } from '../utils.js';
 import {
   state, getActiveUser, ROLE_RANK, normalizeRole, sortUsersByRoleAndName,
   isAdminRole, canManageUserAccount, isMgmtOrHigher, getAutoHolidayAndOrderAnnouncements
-} from '../state.js';
-
-function getAlertConfig() {
-  try {
-    return Object.assign({
-      recipients: ['william.clark@use.salvationarmy.org'],
-      lowStock: true,
-      dailySummary: true,
-      fridayAudit: true,
-      monthlyOrder: true,
-      lastSent: ''
-    }, (typeof state !== 'undefined' && state && state.alertConfig) || {});
-  } catch (_) {
-    return { recipients: [], lowStock: false, dailySummary: false, fridayAudit: false, monthlyOrder: false, lastSent: '' };
-  }
-}
+, getAlertConfig} from '../state.js';
 
 export function renderUsers(main) {
   if (!isMgmtOrHigher()) {
