@@ -361,7 +361,8 @@ export function render() {
     return;
   }
 
-  switch (state.activeTab) {
+  try {
+    switch (state.activeTab) {
     case 'dashboard': renderDashboard(main); break;
     case 'stock': renderStock(main); break;
     case 'orders': renderOrders(main); break;
@@ -378,6 +379,10 @@ export function render() {
     case 'users': renderUsers(main); break;
     case 'help': renderHelp(main); break;
     default: renderDashboard(main);
+    }
+  } catch (viewErr) {
+    console.error("View render error:", viewErr);
+    main.innerHTML = `<div class="kms-card p-5 border-l-4 border-l-red-600 space-y-2"><div class="text-xs font-extrabold uppercase text-red-600">Module Render Diagnostics</div><p class="text-xs font-semibold">${String(viewErr && viewErr.message || viewErr)}</p></div>`;
   }
 
   const guideHtml = renderPageGuideBanner(state.activeTab);

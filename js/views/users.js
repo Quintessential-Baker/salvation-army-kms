@@ -61,7 +61,7 @@ export function renderUsers(main) {
                     <div class="flex flex-wrap items-center gap-1.5">
                       <span class="tag ${badgeCls}">${esc((a.priority || 'info').toUpperCase())}</span>
                       <strong class="text-sm">${esc(a.title)}</strong>
-                      ${formatRepeatLabel(a) ? `<span class="tag tag-OK">${esc(formatRepeatLabel(a))}</span>` : ''}
+                      ${(typeof formatRepeatLabel === "function" ? formatRepeatLabel(a) : "") ? `<span class="tag tag-OK">${esc((typeof formatRepeatLabel === "function" ? formatRepeatLabel(a) : ""))}</span>` : ''}
                       ${a.alert_at ? `<span class="opacity-70 text-[11px]">${a.repeat_rule && a.repeat_rule !== 'none' ? 'Starts / Time:' : 'Go-Live:'} ${esc(a.alert_at.replace('T', ' '))}</span>` : ''}
                       ${a.expires_at ? `<span class="opacity-70 text-[11px]">Ends: ${esc(a.expires_at)}</span>` : ''}
                     </div>
