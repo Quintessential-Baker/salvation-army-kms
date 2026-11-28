@@ -41,7 +41,7 @@ export function renderUsers(main) {
           <button type="button" id="btn-new-announcement" class="kms-btn-primary px-3 py-1.5 text-xs no-print">+ Post / Schedule Announcement</button>
         </div>
         ${(() => {
-          const autoList = getAutoHolidayAndOrderAnnouncements(todayAdm);
+          const autoList = (typeof getAutoHolidayAndOrderAnnouncements === "function" ? getAutoHolidayAndOrderAnnouncements(todayAdm) : []) || [];
           if (!autoList.length) return '';
           return `
             <div class="p-3 rounded-lg bg-black/5 border border-[var(--line)] space-y-1.5 text-xs">

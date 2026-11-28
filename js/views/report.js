@@ -2,7 +2,7 @@
 
 import { TEMP_CHECKS, localDateStr, addDays, serviceDaysBetween, esc } from '../utils.js';
 import {
-  state, isMgmtOrHigher, itemStatus, itemNeed, getForecastMetrics, forecastWeekday
+  state, getActiveUser, isMgmtOrHigher, itemStatus, itemNeed, getForecastMetrics, forecastWeekday
 } from '../state.js';
 
 export function renderReport(main) {
