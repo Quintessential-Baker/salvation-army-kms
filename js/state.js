@@ -705,9 +705,31 @@ export function demandForDays(dayList) {
     if (!rec) return;
     const portions = mp.planned_portions || predictedPortions(ds);
     (rec.ingredients || []).forEach(ing => {
-      if (ing.inv_id && ing.per100) {
-        d[ing.inv_id] = (d[ing.inv_id] || 0) + (ing.per100 * portions) / 100;
+      if (!ing.inv_id || !ing.per100) return;
+      const item = (state.items || []).find(i => i.id === ing.inv_id);
+      const rawQty = (ing.per100 * portions) / 100; // typically in lbs or recipe base units
+      const u = String((item && item.unit) || '').toLowerCase();
+      const nm = String((item && item.name) || '').toLowerCase();
+      let stockUnitsNeeded = rawQty;
+      // Convert recipe pounds/ounces into bulk stock units (cases, packs, #10 cans, crates)
+      if (u === 'cases' || u === 'cs') {
+        stockUnitsNeeded = rawQty / 30; // ~30 lbs per case (6x #10 cans or bulk case)
+      } else if (u === 'packs' && /beef|hamburger|meat/.test(nm)) {
+        stockUnitsNeeded = rawQty / 10; // 10 lb chub/pack
+      } else if (u === 'packs') {
+        stockUnitsNeeded = rawQty / 5;
+      } else if (u === 'cans' && !/soup|tuna/.test(nm)) {
+        stockUnitsNeeded = rawQty / 6.5; // #10 can ≈ 6.5 lbs
+      } else if (u === 'boxes' && /pasta|spaghetti|farfalle/.test(nm)) {
+        stockUnitsNeeded = rawQty / 10;
+      } else if (u === 'bags' && /cheese|penne/.test(nm)) {
+        stockUnitsNeeded = rawQty / 5;
+      } else if (u === 'jugs') {
+        stockUnitsNeeded = rawQty / 8; // 1 gal jug ≈ 8 lbs
+      } else if (u === 'crates') {
+        stockUnitsNeeded = rawQty / 4; // 4 gal crate
       }
+      d[ing.inv_id] = (d[ing.inv_id] || 0) + stockUnitsNeeded;
     });
   });
   return d;
