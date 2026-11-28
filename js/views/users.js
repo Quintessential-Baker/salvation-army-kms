@@ -6,6 +6,17 @@ import {
   isAdminRole, canManageUserAccount, isMgmtOrHigher, getAutoHolidayAndOrderAnnouncements
 } from '../state.js';
 
+function getAlertConfig() {
+  return Object.assign({
+    recipients: ["william.clark@use.salvationarmy.org"],
+    lowStock: true,
+    dailySummary: true,
+    fridayAudit: true,
+    monthlyOrder: true,
+    lastSent: ""
+  }, state.alertConfig || {});
+}
+
 export function renderUsers(main) {
   if (!isMgmtOrHigher()) {
     main.innerHTML = '<div class="kms-card p-6 text-center text-xs">ADMIN or MANAGER access required.</div>';
