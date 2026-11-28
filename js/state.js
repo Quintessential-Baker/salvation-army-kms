@@ -1535,3 +1535,48 @@ export async function resetTo1113Inventory(pushCloud = true) {
   if (onStateRender) onStateRender();
   return fresh1113.length;
 }
+
+
+// === DECEMBER 2026 MENU PLAN (DEC 1 – DEC 18 LAST SERVICE DAY) ===
+export function loadDecember2026Menu(forceOverwrite = true) {
+  const findRec = (kw) => {
+    const r = (state.recipes || []).find(x => new RegExp(kw, 'i').test(x.name || ''));
+    return r ? r.id : '';
+  };
+  const decEntries = [
+    { id: 'mp-dec-01', service_date: '2026-12-01', recipe_id: findRec('spaghetti'), custom_title: 'Spaghetti & Meatballs, Breadsticks, Green Beans & Peaches', menu_type: 'RECIPE', planned_portions: 65, status: 'PLANNED', circumstance: 'Normal Day', note: 'Daily Salad Bar + Milk / Iced Tea' },
+    { id: 'mp-dec-02', service_date: '2026-12-02', recipe_id: findRec('chili'), custom_title: 'Hearty Beef & Bean Chili, Cornbread, Sweet Corn & Chocolate Pudding', menu_type: 'RECIPE', planned_portions: 65, status: 'PLANNED', circumstance: 'Normal Day', note: 'Daily Salad Bar + Milk / Iced Tea' },
+    { id: 'mp-dec-04', service_date: '2026-12-04', recipe_id: findRec('chicken'), custom_title: 'Crispy Chicken Patty Sandwiches, French Fries, Coleslaw & Mixed Fruit', menu_type: 'RECIPE', planned_portions: 65, status: 'PLANNED', circumstance: 'Normal Day', note: 'Daily Salad Bar + Milk / Iced Tea' },
+    { id: 'mp-dec-07', service_date: '2026-12-07', recipe_id: findRec('goulash'), custom_title: 'Classic Beef Goulash, Garlic Bread, Roasted Carrots & Vanilla Pudding', menu_type: 'RECIPE', planned_portions: 65, status: 'PLANNED', circumstance: 'Normal Day', note: 'Daily Salad Bar + Milk / Iced Tea' },
+    { id: 'mp-dec-08', service_date: '2026-12-08', recipe_id: findRec('penne|ziti|spaghetti'), custom_title: 'Baked Penne with Meat Sauce, Breadsticks, Mixed Vegetables & Apricots', menu_type: 'RECIPE', planned_portions: 65, status: 'PLANNED', circumstance: 'Normal Day', note: 'Cross-utilizes marinara/beef base' },
+    { id: 'mp-dec-09', service_date: '2026-12-09', recipe_id: findRec('hot dog'), custom_title: 'All-Beef Hot Dogs, Pork & Beans, Tater Tots & Pears', menu_type: 'RECIPE', planned_portions: 65, status: 'PLANNED', circumstance: 'Normal Day', note: 'Daily Salad Bar + Milk / Iced Tea' },
+    { id: 'mp-dec-11', service_date: '2026-12-11', recipe_id: findRec('ham'), custom_title: 'Baked Ham & Scalloped Potatoes, Biscuits, Green Beans & Pineapple', menu_type: 'RECIPE', planned_portions: 65, status: 'PLANNED', circumstance: 'Normal Day', note: 'Daily Salad Bar + Milk / Iced Tea' },
+    { id: 'mp-dec-14', service_date: '2026-12-14', recipe_id: findRec('tuna'), custom_title: 'Tuna Noodle Casserole, Sliced Bread, Steamed Peas & Butterscotch Pudding', menu_type: 'RECIPE', planned_portions: 65, status: 'PLANNED', circumstance: 'Normal Day', note: 'Daily Salad Bar + Milk / Iced Tea' },
+    { id: 'mp-dec-15', service_date: '2026-12-15', recipe_id: findRec('pierog'), custom_title: 'Pierogies & Meatballs, Dinner Roll, Mixed Vegetables & Peaches', menu_type: 'RECIPE', planned_portions: 65, status: 'PLANNED', circumstance: 'Normal Day', note: 'Daily Salad Bar + Milk / Iced Tea' },
+    { id: 'mp-dec-16', service_date: '2026-12-16', recipe_id: findRec('sloppy|manwich'), custom_title: 'Classic Sloppy Joes, Hamburger Buns, Mashed Potatoes & Sweet Corn', menu_type: 'RECIPE', planned_portions: 65, status: 'PLANNED', circumstance: 'Normal Day', note: 'Daily Salad Bar + Milk / Iced Tea' },
+    { id: 'mp-dec-18', service_date: '2026-12-18', recipe_id: findRec('turkey|thanksgiving'), custom_title: 'Holiday Roast Turkey Dinner (Last Dec Service Day), Mash, Stuffing, Green Beans & Cranberry', menu_type: 'RECIPE', planned_portions: 75, status: 'PLANNED', circumstance: 'Holiday Week', note: 'Final service day before Christmas break' },
+    { id: 'mp-dec-21', service_date: '2026-12-21', recipe_id: '', custom_title: 'Closed — Christmas Holiday Break', menu_type: 'CLOSED', planned_portions: 0, served_portions: 0, status: 'CLOSED', circumstance: 'Closed / Federal Holiday', note: 'Last service day was Dec 18' },
+    { id: 'mp-dec-22', service_date: '2026-12-22', recipe_id: '', custom_title: 'Closed — Christmas Holiday Break', menu_type: 'CLOSED', planned_portions: 0, served_portions: 0, status: 'CLOSED', circumstance: 'Closed / Federal Holiday', note: '' },
+    { id: 'mp-dec-23', service_date: '2026-12-23', recipe_id: '', custom_title: 'Closed — Christmas Holiday Break', menu_type: 'CLOSED', planned_portions: 0, served_portions: 0, status: 'CLOSED', circumstance: 'Closed / Federal Holiday', note: '' },
+    { id: 'mp-dec-25', service_date: '2026-12-25', recipe_id: '', custom_title: 'Closed — Christmas Day', menu_type: 'CLOSED', planned_portions: 0, served_portions: 0, status: 'CLOSED', circumstance: 'Closed / Federal Holiday', note: '' },
+    { id: 'mp-dec-28', service_date: '2026-12-28', recipe_id: '', custom_title: 'Closed — Holiday Break', menu_type: 'CLOSED', planned_portions: 0, served_portions: 0, status: 'CLOSED', circumstance: 'Closed / Federal Holiday', note: '' },
+    { id: 'mp-dec-29', service_date: '2026-12-29', recipe_id: '', custom_title: 'Closed — Holiday Break', menu_type: 'CLOSED', planned_portions: 0, served_portions: 0, status: 'CLOSED', circumstance: 'Closed / Federal Holiday', note: '' },
+    { id: 'mp-dec-30', service_date: '2026-12-30', recipe_id: '', custom_title: 'Closed — Holiday Break', menu_type: 'CLOSED', planned_portions: 0, served_portions: 0, status: 'CLOSED', circumstance: 'Closed / Federal Holiday', note: '' }
+  ];
+
+  state.menuPlan = state.menuPlan || [];
+  let added = 0;
+  decEntries.forEach(entry => {
+    const idx = state.menuPlan.findIndex(m => m.service_date === entry.service_date);
+    const full = { served_portions: null, logged_by: 'William Clark', ...entry };
+    if (idx === -1) {
+      state.menuPlan.push(full);
+      added++;
+    } else if (forceOverwrite) {
+      state.menuPlan[idx] = { ...state.menuPlan[idx], ...full };
+      added++;
+    }
+  });
+  saveState();
+  return added;
+}

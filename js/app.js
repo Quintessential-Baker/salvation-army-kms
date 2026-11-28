@@ -24,7 +24,7 @@ import {
   updateSyncUI, edgeFetch, rpcLogin, rpcSetPin, pinErrorText,
   randomTempPin, stripLocalPins, requireRelogin,
   syncToSupabase, forceLiveStatus, initSupabase
-, computeAccurateOrderSuggestions, getAlertConfig, buildWeeklyExecutiveDigest, evaluateSmartAlertTriggers, resetTo1113Inventory } from './state.js';
+, computeAccurateOrderSuggestions, getAlertConfig, buildWeeklyExecutiveDigest, evaluateSmartAlertTriggers, resetTo1113Inventory, loadDecember2026Menu } from './state.js';
 
 import { renderDashboard } from './views/dashboard.js';
 import { renderStock } from './views/stock.js';
@@ -4876,5 +4876,26 @@ document.addEventListener("click", async (e) => {
   if (e.target.closest("#btn-reset-1113-inv")) {
     const count = await resetTo1113Inventory(true);
     showToast(`Reset to exact 11-13 inventory (${count} items)!`);
+  }
+});
+
+
+// Load December 1–18 Menu Plan into calendar
+setTimeout(() => {
+  try {
+    if (!localStorage.getItem('kms_dec2026_menu_loaded_v1')) {
+      const n = loadDecember2026Menu(true);
+      localStorage.setItem('kms_dec2026_menu_loaded_v1', '1');
+      if (onStateRender) onStateRender();
+      showToast(`Loaded December 1–18 Menu Plan (${n} dates)!`);
+    }
+  } catch (e) { console.error(e); }
+}, 2200);
+
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#btn-load-dec-menu')) {
+    const n = loadDecember2026Menu(true);
+    render();
+    showToast(`Loaded December 1–18 Menu Plan (${n} dates)!`);
   }
 });
