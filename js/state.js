@@ -1286,57 +1286,44 @@ export function computeAccurateOrderSuggestions(hz = 7) {
   const allDays = serviceDaysBetween(today, windowEnd);
   const useDays = hz === 1 ? allDays.slice(0, 1) : allDays;
 
-  // Separate days with an assigned recipe from unplanned open service days
+  // Only count actual scheduled recipes on the menu calendar (zero guessing/burn padding)
   const plannedDays = useDays.filter(ds => {
     const mp = (state.menuPlan || []).find(m => m.service_date === ds && m.status !== 'SERVED' && m.status !== 'CLOSED');
     return Boolean(mp && mp.recipe_id);
   });
-  const unplannedDaysCount = Math.max(0, useDays.length - plannedDays.length);
   const menuDemandMap = demandForDays(plannedDays);
 
   return (state.items || []).filter(x => !x.discontinued).map(x => {
     const meta = getCatalogMetaForItem(x);
-    const isPerishable = /produce|dairy|milk|deli|fresh|cooler/i.test(meta.cat + ' ' + (x.location || ''));
-
-    // 1. Exact BOM demand from scheduled recipes & forecasted portions
     const menuNeed = Number((menuDemandMap[x.id] || 0).toFixed(2));
-
-    // 2. Historical burn rate applied to unplanned service days (or non-recipe staples across all service days)
-    const dailyBurn = getDailyItemBurnRate(x.id, 45);
-    const burnDays = menuNeed > 0 ? unplannedDaysCount : useDays.length;
-    const burnNeed = Number((dailyBurn * burnDays).toFixed(2));
-
-    // 3. Learned safety par floor (never arbitrarily multiplied by 4; perishables stay capped at 1-week turn)
     const basePar = Number(x.par || 0);
-    const parFloor = hz === 1 ? Math.ceil(basePar * 0.25) : basePar;
+    const parFloor = hz === 1 ? Math.floor(basePar * 0.25) : basePar;
 
-    // Total requirement = Scheduled Menu BOM + Projected Unplanned Burn + Safety Par Floor
-    const totalRequirement = Number((menuNeed + burnNeed + parFloor).toFixed(2));
+    // Exact requirement: Scheduled Menu BOM + Par Floor (no historical burn guessing)
+    const totalRequirement = Number((menuNeed + parFloor).toFixed(2));
     const onHand = Number(x.on_hand || 0);
     const inTransit = Number(onOrderQty(x.id) || 0);
     const deficit = Number((totalRequirement - (onHand + inTransit)).toFixed(2));
 
     if (deficit <= 0) return null;
-    const packQty = meta.packQty || 1;
-    const orderQty = Math.max(1, Math.ceil(deficit / packQty));
+
+    // Only suggest when deficit reaches at least 1 full catalog case/unit (never round up partial needs)
+    const packQty = Math.max(1, Number(meta.packQty || 1));
+    const fullUnitsNeeded = Math.floor((deficit + 1e-6) / packQty);
+    if (fullUnitsNeeded < 1) return null;
 
     return {
       itemId: x.id,
-      committed: Number((menuNeed + burnNeed).toFixed(2)),
-      parTarget: parFloor,
       sku: meta.sku,
       cat: meta.cat,
       vendor: meta.vendor,
       name: x.name,
       onHand,
       inTransit,
-      menuNeed,
-      burnNeed,
-      parFloor,
-      totalRequirement,
-      deficit,
+      committed: menuNeed,
+      parTarget: parFloor,
       baseUnit: meta.baseUnit,
-      orderQty,
+      orderQty: fullUnitsNeeded,
       unit: meta.orderUnit,
       packQty,
       unitPrice: meta.casePrice || meta.unitPrice

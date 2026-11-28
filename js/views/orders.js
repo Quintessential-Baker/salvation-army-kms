@@ -83,7 +83,7 @@ export function renderOrders(main) {
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-2">
           <div>
             <h3 class="text-xs font-extrabold uppercase tracking-wide">Stage 1A · ${hz === 30 ? 'Monthly (30-Day)' : (hz === 1 ? 'Next-Day' : 'Weekly (7-Day)')} Suggestions (${suggestions.length})</h3>
-            <p class="text-[11px] opacity-75">Formula: (Menu Committed + Par Target) − (On Hand + In Transit) across ${useDays.length} service days</p>
+            <p class="text-[11px] opacity-75">Exact Full Catalog Packs Only: Floor(((Menu BOM + Par Target) − (On Hand + In Transit)) ÷ Pack Size) — zero padding</p>
           </div>
           <div class="flex flex-wrap gap-1.5">
             <button type="button" id="btn-req-all-jb" class="kms-btn-primary px-2.5 py-1.5 text-xs font-bold">+ Request All Jordan Banana (${jbCount})</button>
