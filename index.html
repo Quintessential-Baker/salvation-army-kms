@@ -463,6 +463,27 @@
       position: relative;
       z-index: 45;
     }
+      /* Uniform Button & Toolbar Polish */
+    .kms-btn-primary, .kms-btn-navy, .kms-btn-ok, .kms-btn-alt {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      min-height: 32px;
+      line-height: 1.2;
+      border-radius: 8px;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.05s ease;
+    }
+    .kms-btn-primary:active, .kms-btn-navy:active, .kms-btn-ok:active, .kms-btn-alt:active {
+      transform: translateY(1px);
+    }
+    .sa-hero-banner button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 32px;
+      white-space: nowrap;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
