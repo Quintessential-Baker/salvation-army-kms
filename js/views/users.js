@@ -4,7 +4,7 @@ import { localDateStr, esc, formatRepeatLabel } from '../utils.js';
 import {
   state, getActiveUser, ROLE_RANK, normalizeRole, sortUsersByRoleAndName,
   isAdminRole, canManageUserAccount, isMgmtOrHigher, getAutoHolidayAndOrderAnnouncements
-, getAlertConfig} from '../state.js';
+, evaluateSmartAlertTriggers, getAlertConfig} from '../state.js';
 
 export function renderUsers(main) {
   if (!isMgmtOrHigher()) {
