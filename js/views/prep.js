@@ -3,6 +3,39 @@
 import { LOCATIONS, localDateStr, dLabel, esc, fmtNum, formatKitchenAmt, normStockUnit } from '../utils.js';
 import { state, predictedPortions } from '../state.js';
 
+function formatPracticalPull(stockAmt, rawUnit, kitchenAmt) {
+  const unitLbl = normStockUnit(rawUnit);
+  const discreteContainers = new Set([
+    'cases', 'cans', 'boxes', 'bags', 'packs', 'bottles', 'jugs',
+    'jars', 'tubs', 'crates', 'pieces', 'loaves', 'trays', 'rolls'
+  ]);
+  const amt = Math.max(0, Number(stockAmt) || 0);
+  if (discreteContainers.has(unitLbl)) {
+    const whole = Math.max(1, Math.ceil(amt - 1e-6));
+    const singularMap = {
+      cases: 'case', cans: 'can', boxes: 'box', bags: 'bag', packs: 'pack',
+      bottles: 'bottle', jugs: 'jug', jars: 'jar', tubs: 'tub', crates: 'crate',
+      pieces: 'piece', loaves: 'loaf', trays: 'tray', rolls: 'roll'
+    };
+    const lbl = whole === 1 ? (singularMap[unitLbl] || unitLbl) : unitLbl;
+    return {
+      pullWhole: whole,
+      pullLabel: `${whole} ${lbl}`,
+      primaryDisplay: kitchenAmt
+        ? `${kitchenAmt} <span class="font-normal opacity-80">(Pull ${whole} ${lbl})</span>`
+        : `Pull ${whole} ${lbl}`
+    };
+  }
+  const bulkFormatted = formatKitchenAmt(amt, unitLbl);
+  return {
+    pullWhole: amt,
+    pullLabel: bulkFormatted,
+    primaryDisplay: kitchenAmt && kitchenAmt !== bulkFormatted
+      ? `${kitchenAmt} <span class="font-normal opacity-80">(${bulkFormatted})</span>`
+      : bulkFormatted
+  };
+}
+
 export function renderPrep(main) {
   const today = localDateStr();
   const todayMeal = state.menuPlan.find(m => m.service_date === today && m.status !== 'CLOSED' && (m.recipe_id || m.custom_title));
@@ -76,7 +109,10 @@ export function renderPrep(main) {
               ? '<span class="px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-900 text-xs font-bold">Today\'s Prep Deducted from Stock</span>'
               : `<button type="button" data-deduct-today-prep="${esc(todayMeal.id)}" class="kms-btn-primary px-3 py-1.5 text-xs font-bold no-print">1-Click Deduct Today's Prep from Stock</button>`) : ''}
           </div>
-          ${todayIngs.length ? `<div class="flex flex-wrap gap-1.5 text-xs pt-1">${todayIngs.map(i => `<span class="px-2 py-1 rounded border border-[var(--line)] bg-black/5"><strong>${esc(i.item ? i.item.name : i.name)}</strong>: ${i.item ? fmtNum(i.stockAmt) + ' ' + esc(normStockUnit(i.item.unit)) : esc(i.kitchenAmt)}</span>`).join('')}</div>` : ''}
+          ${todayIngs.length ? `<div class="flex flex-wrap gap-1.5 text-xs pt-1">${todayIngs.map(i => {
+    const disp = i.item ? formatPracticalPull(i.stockAmt, i.item.unit, i.kitchenAmt).primaryDisplay : esc(i.kitchenAmt);
+    return `<span class="px-2 py-1 rounded border border-[var(--line)] bg-black/5"><strong>${esc(i.item ? i.item.name : i.name)}</strong>: ${disp}</span>`;
+  }).join('')}</div>` : ''}
         </div>`;
       })()}
 
@@ -148,15 +184,15 @@ export function renderPrep(main) {
                   ${list.map(p => {
                     const checked = Boolean((nextMeal.prep_checked_items || {})[p.item.id]);
                     const unitLbl = normStockUnit(p.item.unit);
-                    const lowStock = Number(p.item.on_hand || 0) < p.stockAmt;
+                    const pullInfo = formatPracticalPull(p.stockAmt, p.item.unit, p.kitchenAmt);
+                    const lowStock = Number(p.item.on_hand || 0) < pullInfo.pullWhole;
                     return `
                       <label class="flex items-start gap-2.5 p-2 rounded-lg border ${checked ? 'border-emerald-500 bg-emerald-50/40' : 'border-[var(--line)]'} text-xs cursor-pointer">
                         <input type="checkbox" class="mt-0.5" data-prep-chk="${nextMeal.id}:${p.item.id}" ${checked ? 'checked' : ''} />
                         <div class="flex-1 space-y-0.5">
                           <div class="font-bold text-sm leading-tight">${esc(p.item.name)} <span class="font-mono text-[10px] opacity-60">${esc(p.item.sku)}</span></div>
                           <div class="font-semibold text-[#1b365d]">
-                            Pull: <strong>${fmtNum(p.stockAmt)} ${esc(unitLbl)}</strong>
-                            ${p.kitchenAmt ? `<span class="opacity-75 font-normal">(${esc(p.kitchenAmt)})</span>` : ''}
+                            ${formatPracticalPull(p.stockAmt, p.item.unit, p.kitchenAmt).primaryDisplay}
                           </div>
                           <div class="text-[11px] ${lowStock ? 'text-[#b3122b] font-bold' : 'opacity-70'}">
                             On Hand: ${fmtNum(p.item.on_hand)} ${esc(unitLbl)}${lowStock ? ' — LOW STOCK' : ''}
