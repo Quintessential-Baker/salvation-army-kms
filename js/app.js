@@ -2832,7 +2832,7 @@ document.addEventListener('submit', (e) => {
         if (Number(ln.qty || 0) <= 0) return;
         const actualOrderUnits = Math.max(0, Math.round((parseFloat(fd.get('rec_idx_' + idx)) || 0) * 100) / 100);
         ln.received = actualOrderUnits;
-        const editedRateEl = form.querySelector(`[name="rec_price_${idx}"]`);
+        const editedRateEl = e.target.querySelector(`[name="rec_price_${idx}"]`);
         if (editedRateEl && isMgmtOrHigher(getActiveUser())) {
           const newRate = Number(editedRateEl.value || 0);
           if (!isNaN(newRate) && newRate >= 0) ln.unit_price = newRate;
@@ -4892,7 +4892,7 @@ setTimeout(() => {
     if (!localStorage.getItem('kms_dec2026_menu_loaded_v1')) {
       const n = loadDecember2026Menu(true);
       localStorage.setItem('kms_dec2026_menu_loaded_v1', '1');
-      if (onStateRender) onStateRender();
+      render();
       showToast(`Loaded December 1–18 Menu Plan (${n} dates)!`);
     }
   } catch (e) { console.error(e); }
