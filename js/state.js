@@ -267,6 +267,7 @@ function loadInitialState() {
       if (parsed && Array.isArray(parsed.items)) {
         const merged = Object.assign(getDefaultState(), parsed);
         merged.items = merged.items.map(normalizeInventoryItem);
+        if (Array.isArray(merged.recipes)) merged.recipes = merged.recipes.map(normalizeRecipe);
         return merged;
       }
     }
@@ -310,13 +311,36 @@ export function recomputeIngredientPer100(ing, baseServings) {
   const base = Math.max(1, Number(baseServings) || 65);
   const inv = ing.inv_id ? state.items.find(x => x.id === ing.inv_id) : null;
   if (!inv) return;
+  const qty = Number(ing.qty) || 0;
   if (Number(ing.stock_per_unit) > 0) {
-    ing.per100 = Math.round(((Number(ing.qty) || 0) / Number(ing.stock_per_unit)) * (100 / base) * 1000) / 1000;
+    ing.per100 = Math.round((qty / Number(ing.stock_per_unit)) * (100 / base) * 1000) / 1000;
     return;
   }
-  const conv = convertCulinaryUnit(Number(ing.qty) || 0, ing.unit, inv.unit);
+  const conv = convertCulinaryUnit(qty, ing.unit, inv.unit);
   if (conv !== null) {
     ing.per100 = Math.round(conv * (100 / base) * 1000) / 1000;
+    return;
+  }
+  // Convert culinary measures (tbsp, cups, oz, lbs) into container stock units (jars, jugs, cans, cases, boxes, bags, packs, crates)
+  const su = String(inv.unit || '').toLowerCase();
+  const ru = normUnit(ing.unit);
+  const inTbsp = convertCulinaryUnit(qty, ru, 'tbsp');
+  const inCups = convertCulinaryUnit(qty, ru, 'cups');
+  const inLbs = convertCulinaryUnit(qty, ru, 'lbs');
+
+  let stockUnits = null;
+  if (su === 'jars' && inTbsp !== null) stockUnits = inTbsp / 32; // 16 oz jar = 32 tbsp
+  else if (su === 'jugs' && inCups !== null) stockUnits = inCups / 16; // 1 gal jug = 16 cups
+  else if (su === 'crates' && inCups !== null) stockUnits = inCups / 64; // 4 gal crate = 64 cups
+  else if (su === 'cans' && inCups !== null) stockUnits = inCups / 12; // #10 can ≈ 12 cups
+  else if (su === 'cans' && inLbs !== null) stockUnits = inLbs / 6.5;
+  else if ((su === 'boxes' || su === 'bags' || su === 'packs') && inLbs !== null) stockUnits = inLbs / 5;
+  else if (su === 'cases' && inLbs !== null) stockUnits = inLbs / 30;
+  else if (su === 'cases' && inCups !== null) stockUnits = inCups / 72;
+  else if (su === 'pieces' && inLbs !== null) stockUnits = inLbs / 1;
+
+  if (stockUnits !== null) {
+    ing.per100 = Math.round(stockUnits * (100 / base) * 1000) / 1000;
   }
 }
 
@@ -1204,7 +1228,7 @@ export function getEffectiveUnitPrice(item) {
 
 export function getCatalogMetaForItem(item) {
   const cat = matchCatalogItem(item?.sku) || matchCatalogItem(item?.name);
-  const vendor = cat?.vendor || (item?.cadence === 'W' || /milk|lemonade|tea|yogurt|butter|cottage/i.test(item?.name || '') ? 'Marberger Dairy' : 'Jordan Banana');
+  const vendor = cat?.vendor || (/milk|lemonade|tea|yogurt|butter|cottage/i.test(item?.name || '') ? 'Marberger Dairy' : 'Jordan Banana');
   const packQty = cat?.packQty || 1;
   const orderUnit = cat?.orderUnit || item?.unit || 'cs';
   const eff = getEffectiveUnitPrice(item);
