@@ -3991,6 +3991,27 @@ setInterval(checkScheduledAlerts, 15000);
 if (!window.__sec3OrdersWired) {
   window.__sec3OrdersWired = true;
 
+  const buildExactVendorLines = (vendor) => {
+    const hz = Number(state._orderHorizon || 7);
+    return computeAccurateOrderSuggestions(hz)
+      .filter(s => s.vendor === vendor)
+      .map(s => ({
+        itemId: s.itemId,
+        vendor: s.vendor,
+        line: {
+          item_id: s.itemId,
+          sku: s.sku,
+          category: s.cat,
+          name: s.name,
+          qty: s.orderQty,
+          unit: s.unit,
+          unit_price: s.unitPrice,
+          packQty: s.packQty,
+          baseUnit: s.baseUnit
+        }
+      }));
+  };
+
   const buildOrderSuggestions = () => {
     const hz = Number(state._orderHorizon || 7);
     const days = serviceDaysBetween(localDateStr(), addDays(localDateStr(), hz === 1 ? 4 : hz));
@@ -4101,7 +4122,7 @@ if (!window.__sec3OrdersWired) {
       e.preventDefault();
       e.stopImmediatePropagation();
       const tv = bulkBtn.id === 'btn-req-all-jb' ? 'Jordan Banana' : 'Marberger Dairy';
-      const list = buildOrderSuggestions().filter(s => s.vendor === tv);
+      const list = buildExactVendorLines(tv);
       if (!list.length) { showToast(`No shortages for ${tv} in this window`); return; }
       let po;
       list.forEach(s => { po = addLineToVendorPO(s.vendor, s.line); });
