@@ -110,7 +110,7 @@ document.addEventListener('click', (e) => {
               ` : ''}
             </div>
 
-            <div class="p-4 bg-white text-slate-900 space-y-3">
+            <div class="p-3 bg-white text-slate-900 space-y-2.5">
               ${((rNorm.allergens || []).length || rNorm.notes || rNorm.photo_url) ? `
                 <div class="flex flex-wrap items-center justify-between gap-3 p-2.5 rounded-lg bg-slate-50 border border-slate-200 print-keep">
                   <div class="space-y-1 flex-1 min-w-[200px]">
@@ -1539,7 +1539,7 @@ document.addEventListener('click', (e) => {
 
         <div class="sa-print-shell rounded-xl border-2 border-[#1b365d] overflow-hidden shadow-sm">
           <!-- SA Navy/Red Header -->
-          <div class="sa-print-banner bg-[#1b365d] text-white px-4 py-2.5 flex items-center justify-between gap-3 border-b-4 border-[#b3122b] print-keep">
+          <div class="sa-hero-banner sa-print-banner px-4 py-2.5 flex items-center justify-between gap-3 border-b-4 border-[#b3122b] print-keep">
             <div class="flex items-center gap-3 min-w-0">
               <div class="w-10 h-10 rounded-lg bg-[#b3122b] text-white flex items-center justify-center font-black text-base shadow shrink-0">SA</div>
               <div class="min-w-0">
@@ -1561,7 +1561,7 @@ document.addEventListener('click', (e) => {
             ` : ''}
           </div>
 
-          <div class="p-4 bg-white text-slate-900 space-y-3">
+          <div class="p-3 bg-white text-slate-900 space-y-2.5">
             <!-- Allergen & Notes Strip -->
             ${((rNorm.allergens || []).length || rNorm.notes || rNorm.photo_url) ? `
               <div class="flex flex-wrap items-center justify-between gap-3 p-2.5 rounded-lg bg-slate-50 border border-slate-200 print-keep">
