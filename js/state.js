@@ -312,17 +312,21 @@ export function recomputeIngredientPer100(ing, baseServings) {
   const inv = ing.inv_id ? state.items.find(x => x.id === ing.inv_id) : null;
   if (!inv) return;
   const qty = Number(ing.qty) || 0;
+  if (qty <= 0) { ing.per100 = 0; return; }
+
   if (Number(ing.stock_per_unit) > 0) {
     ing.per100 = Math.round((qty / Number(ing.stock_per_unit)) * (100 / base) * 1000) / 1000;
     return;
   }
+
   const conv = convertCulinaryUnit(qty, ing.unit, inv.unit);
   if (conv !== null) {
     ing.per100 = Math.round(conv * (100 / base) * 1000) / 1000;
     return;
   }
-  // Convert culinary measures (tbsp, cups, oz, lbs) into container stock units (jars, jugs, cans, cases, boxes, bags, packs, crates)
+
   const su = String(inv.unit || '').toLowerCase();
+  const nm = String(inv.name || '').toLowerCase();
   const ru = normUnit(ing.unit);
   const inTbsp = convertCulinaryUnit(qty, ru, 'tbsp');
   const inCups = convertCulinaryUnit(qty, ru, 'cups');
@@ -330,14 +334,17 @@ export function recomputeIngredientPer100(ing, baseServings) {
 
   let stockUnits = null;
   if (su === 'jars' && inTbsp !== null) stockUnits = inTbsp / 32; // 16 oz jar = 32 tbsp
-  else if (su === 'jugs' && inCups !== null) stockUnits = inCups / 16; // 1 gal jug = 16 cups
+  else if ((su === 'bottles' || su === 'jugs') && inCups !== null) stockUnits = inCups / 16; // 1 gal bottle/jug = 16 cups
+  else if ((su === 'bottles' || su === 'jugs') && inLbs !== null) stockUnits = inLbs / 8; // ~8 lbs per gal
   else if (su === 'crates' && inCups !== null) stockUnits = inCups / 64; // 4 gal crate = 64 cups
   else if (su === 'cans' && inCups !== null) stockUnits = inCups / 12; // #10 can ≈ 12 cups
   else if (su === 'cans' && inLbs !== null) stockUnits = inLbs / 6.5;
   else if ((su === 'boxes' || su === 'bags' || su === 'packs') && inLbs !== null) stockUnits = inLbs / 5;
+  else if (su === 'cases' && /breadstick|biscuit|hot dog|meatball|patt/i.test(nm) && ru === 'pieces') stockUnits = qty / 65;
   else if (su === 'cases' && inLbs !== null) stockUnits = inLbs / 30;
   else if (su === 'cases' && inCups !== null) stockUnits = inCups / 72;
   else if (su === 'pieces' && inLbs !== null) stockUnits = inLbs / 1;
+  else if (su === 'pieces' && ru === 'pieces') stockUnits = qty;
 
   if (stockUnits !== null) {
     ing.per100 = Math.round(stockUnits * (100 / base) * 1000) / 1000;
