@@ -689,11 +689,15 @@ export function onOrderQty(itemId) {
   (state.purchaseOrders || []).forEach(po => {
     if (['requested', 'approved', 'ordered'].includes(po.status)) {
       (po.lines || []).forEach(l => {
-        if (l.item_id === itemId) total += Math.max(0, (l.qty || 0) - (l.received || 0));
+        if (!l.isFee && String(l.item_id) === String(itemId)) {
+          const openOrderUnits = Math.max(0, (Number(l.qty) || 0) - (Number(l.received) || 0));
+          const packMult = Number(l.packQty || 1) || 1;
+          total += openOrderUnits * packMult;
+        }
       });
     }
   });
-  return total;
+  return Math.round(total * 100) / 100;
 }
 
 export function demandForDays(dayList) {
@@ -706,30 +710,9 @@ export function demandForDays(dayList) {
     const portions = mp.planned_portions || predictedPortions(ds);
     (rec.ingredients || []).forEach(ing => {
       if (!ing.inv_id || !ing.per100) return;
-      const item = (state.items || []).find(i => i.id === ing.inv_id);
-      const rawQty = (ing.per100 * portions) / 100; // typically in lbs or recipe base units
-      const u = String((item && item.unit) || '').toLowerCase();
-      const nm = String((item && item.name) || '').toLowerCase();
-      let stockUnitsNeeded = rawQty;
-      // Convert recipe pounds/ounces into bulk stock units (cases, packs, #10 cans, crates)
-      if (u === 'cases' || u === 'cs') {
-        stockUnitsNeeded = rawQty / 30; // ~30 lbs per case (6x #10 cans or bulk case)
-      } else if (u === 'packs' && /beef|hamburger|meat/.test(nm)) {
-        stockUnitsNeeded = rawQty / 10; // 10 lb chub/pack
-      } else if (u === 'packs') {
-        stockUnitsNeeded = rawQty / 5;
-      } else if (u === 'cans' && !/soup|tuna/.test(nm)) {
-        stockUnitsNeeded = rawQty / 6.5; // #10 can ≈ 6.5 lbs
-      } else if (u === 'boxes' && /pasta|spaghetti|farfalle/.test(nm)) {
-        stockUnitsNeeded = rawQty / 10;
-      } else if (u === 'bags' && /cheese|penne/.test(nm)) {
-        stockUnitsNeeded = rawQty / 5;
-      } else if (u === 'jugs') {
-        stockUnitsNeeded = rawQty / 8; // 1 gal jug ≈ 8 lbs
-      } else if (u === 'crates') {
-        stockUnitsNeeded = rawQty / 4; // 4 gal crate
-      }
-      d[ing.inv_id] = (d[ing.inv_id] || 0) + stockUnitsNeeded;
+      // ing.per100 is already normalized to stock units per 100 portions
+      const stockUnitsNeeded = (Number(ing.per100) * portions) / 100;
+      d[ing.inv_id] = Math.round(((d[ing.inv_id] || 0) + stockUnitsNeeded) * 100) / 100;
     });
   });
   return d;
@@ -1271,7 +1254,7 @@ export function getDailyItemBurnRate(itemId, lookbackDays = 45) {
   const cutoff = addDays(localDateStr(), -lookbackDays);
   const txs = (state.transactions || []).filter(t =>
     String(t.item_id) === String(itemId) &&
-    (t.tx_type === 'USE' || t.tx_type === 'WASTE') &&
+    ['USE', 'STORE_USE', 'WASTE'].includes(t.tx_type) &&
     String(t.tx_date || '').slice(0, 10) >= cutoff
   );
   if (!txs.length) return 0;

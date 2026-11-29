@@ -2,7 +2,7 @@
 
 import { TEMP_CHECKS, localDateStr, addDays, serviceDaysBetween, esc } from '../utils.js';
 import {
-  state, getActiveUser, isMgmtOrHigher, getEffectiveUnitPrice, itemStatus, itemNeed, getForecastMetrics, forecastWeekday
+  state, getActiveUser, isMgmtOrHigher, getEffectiveUnitPrice, computeAccurateOrderSuggestions, itemStatus, itemNeed, getForecastMetrics, forecastWeekday
 } from '../state.js';
 
 export function renderReport(main) {
@@ -67,10 +67,11 @@ export function renderReport(main) {
 
   const activeItems = state.items.filter(x => !x.discontinued);
   const stockValue = activeItems.reduce((s, x) => s + (x.on_hand || 0) * getEffectiveUnitPrice(x).price, 0);
-  const lowItems = activeItems.filter(x => itemStatus(x) !== 'OK').map(x => {
-    const needCases = x.on_hand <= 0 ? Math.max(1, Math.floor(x.par || 1)) : Math.floor(itemNeed(x));
-    const estCost = needCases * getEffectiveUnitPrice(x).price;
-    return { item: x, needCases, estCost };
+  const lowItems = computeAccurateOrderSuggestions(30).map(s => {
+    const x = activeItems.find(it => it.id === s.itemId) || { id: s.itemId, name: s.name, vendor: s.vendor, on_hand: s.onHand, par: s.parTarget, unit: s.baseUnit };
+    const needCases = s.orderQty;
+    const estCost = Math.round(needCases * Number(s.unitPrice || 0) * 100) / 100;
+    return { item: x, needCases, estCost, orderUnit: s.unit };
   }).sort((a, b) => b.needCases - a.needCases);
   const restockCost = lowItems.reduce((s, r) => s + r.estCost, 0);
   const parHealthPct = activeItems.length ? Math.round(((activeItems.length - lowItems.length) / activeItems.length) * 100) : 100;

@@ -4014,36 +4014,22 @@ if (!window.__sec3OrdersWired) {
 
   const buildOrderSuggestions = () => {
     const hz = Number(state._orderHorizon || 7);
-    const days = serviceDaysBetween(localDateStr(), addDays(localDateStr(), hz === 1 ? 4 : hz));
-    const useDays = hz === 1 ? days.slice(0, 1) : days;
-    const parMult = hz === 30 ? 4 : (hz === 1 ? 0.25 : 1);
-
-    return (state.items || []).filter(x => !x.discontinued).map(x => {
-      const meta = getCatalogMetaForItem(x);
-      const isPerishable = /produce|dairy|milk|deli|fresh|cooler/i.test(meta.cat + ' ' + (x.location || ''));
-      const effMult = (hz === 30 && isPerishable) ? 1 : parMult;
-      const parTarget = Math.ceil(Number(x.par || 0) * effMult);
-      const { netAvailable } = committedAndNetAvailable(x, useDays);
-      const deficit = Math.max(0, parTarget - netAvailable);
-      if (deficit <= 0) return null;
-      const orderQty = Math.max(1, Math.ceil(deficit / (meta.packQty || 1)));
-      return {
-        itemId: x.id,
-        vendor: meta.vendor,
-        line: {
-          item_id: x.id,
-          sku: meta.sku,
-          category: meta.cat,
-          name: x.name,
-          qty: orderQty,
-          unit: meta.orderUnit,
-          unit_price: meta.casePrice || meta.unitPrice,
-          isWholesaleEst: !!meta.isWholesaleEst,
-          packQty: meta.packQty,
-          baseUnit: meta.baseUnit
-        }
-      };
-    }).filter(Boolean);
+    return computeAccurateOrderSuggestions(hz).map(s => ({
+      itemId: s.itemId,
+      vendor: s.vendor,
+      line: {
+        item_id: s.itemId,
+        sku: s.sku,
+        category: s.cat,
+        name: s.name,
+        qty: s.orderQty,
+        unit: s.unit,
+        unit_price: s.unitPrice,
+        isWholesaleEst: false,
+        packQty: s.packQty,
+        baseUnit: s.baseUnit
+      }
+    }));
   };
 
   const addLineToVendorPO = (vendor, line) => {
