@@ -108,7 +108,7 @@ export function renderOrders(main) {
         </div>
       </div>
     </div>
-    <div class="space-y-2.5"><h3 class="text-xs font-extrabold uppercase tracking-wide">Stage 2 · Requests for Purchase Awaiting Approval (${requestedPOs.length})</h3>${requestedPOs.length === 0 ? `<div class="kms-card p-4 text-xs opacity-70">No pending purchase requests.</div>` : requestedPOs.map(renderPOCard).join('')}</div>
+    <div class="space-y-2.5"><div class="flex items-center justify-between gap-2"><h3 class="text-xs font-extrabold uppercase tracking-wide">Stage 2 · Requests for Purchase Awaiting Approval (${requestedPOs.length})</h3>${(requestedPOs.length > 1 && isMgr) ? `<button type="button" id="btn-clear-all-req-pos" class="kms-btn-alt px-2.5 py-1 text-[11px] font-bold text-red-600">Clear All Pending (${requestedPOs.length})</button>` : ''}</div>${requestedPOs.length === 0 ? `<div class="kms-card p-4 text-xs opacity-70">No pending purchase requests.</div>` : requestedPOs.map(renderPOCard).join('')}</div>
     <div class="space-y-2.5"><h3 class="text-xs font-extrabold uppercase tracking-wide">Stage 3 · Approved &amp; Placed Vendor Orders (${orderedPOs.length})</h3>${orderedPOs.length === 0 ? `<div class="kms-card p-4 text-xs opacity-70">No orders currently awaiting delivery.</div>` : orderedPOs.map(renderPOCard).join('')}</div>
     ${closedPOs.length ? `<div class="text-xs opacity-70">Recently closed invoices: ${closedPOs.map(p => esc(p.po_number || p.id)).join(', ')}</div>` : ''}
   </div>`;

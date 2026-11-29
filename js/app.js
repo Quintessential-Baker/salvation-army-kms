@@ -4103,6 +4103,21 @@ if (!window.__sec3OrdersWired) {
       return;
     }
 
+    if (e.target.closest('#btn-clear-all-req-pos')) {
+      const pending = (state.purchaseOrders || []).filter(p => p.status === 'requested');
+      if (!pending.length) return;
+      const ids = pending.map(p => p.id);
+      state._deletedPoIds = [...new Set([...(state._deletedPoIds || []), ...ids])];
+      state.purchaseOrders = (state.purchaseOrders || []).filter(p => p.status !== 'requested');
+      if (typeof sbClient !== "undefined" && sbClient) {
+        sbClient.from("kms_purchase_orders").delete().in("id", ids).then(() => {});
+      }
+      saveState();
+      showToast(`Cleared ${ids.length} pending purchase request(s)!`);
+      render();
+      return;
+    }
+
     const bulkBtn = e.target.closest('#btn-req-all-jb, #btn-req-all-md');
     if (bulkBtn) {
       e.preventDefault();
@@ -4124,8 +4139,15 @@ if (!window.__sec3OrdersWired) {
       const po = (state.purchaseOrders || []).find(p => String(p.id) === String(id));
       if (!po) return;
       if (actBtn.hasAttribute('data-ord-del')) {
-        state._deletedPoIds = [...new Set([...(state._deletedPoIds || []), po.id])]; state.purchaseOrders = state.purchaseOrders.filter(p => p !== po); if (typeof sbClient !== "undefined" && sbClient) { try { sbClient.from("kms_purchase_orders").delete().eq("id", po.id); } catch (_) {} }
-        saveState(); render(); return;
+        state._deletedPoIds = [...new Set([...(state._deletedPoIds || []), po.id])];
+        state.purchaseOrders = state.purchaseOrders.filter(p => p !== po);
+        if (typeof sbClient !== "undefined" && sbClient) {
+          sbClient.from("kms_purchase_orders").delete().eq("id", po.id).then(() => {});
+        }
+        saveState();
+        showToast(`Deleted ${po.po_number || 'request'}`);
+        render();
+        return;
       }
       if (actBtn.hasAttribute('data-ord-recv')) {
         state.activeTab = 'receive'; render(); return;

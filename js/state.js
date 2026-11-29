@@ -1028,7 +1028,8 @@ export async function syncToSupabase() {
       value: {
         recipeSuggestions: (state.recipeSuggestions || []).slice(0, 50),
         menuSuggestions: (state.menuSuggestions || []).slice(0, 50),
-        donations: (state.donations || []).slice(0, 200)
+        donations: (state.donations || []).slice(0, 200),
+        deletedPoIds: Array.from(new Set(state._deletedPoIds || [])).slice(-500)
       },
       updated_at: new Date().toISOString()
     }, { onConflict: 'key' });
@@ -1069,7 +1070,9 @@ export async function refreshFromCloud() {
       if (recR.data && recR.data.length) state.recipes = recR.data.map(normalizeRecipe);
       if (mpR.data && mpR.data.length) state.menuPlan = mpR.data;
       if (poR.data) {
-        const delSet = new Set(state._deletedPoIds || []);
+        const svDeleted = (setR && setR.data && setR.data[0] && setR.data[0].value && Array.isArray(setR.data[0].value.deletedPoIds)) ? setR.data[0].value.deletedPoIds : [];
+        const delSet = new Set([...(state._deletedPoIds || []), ...svDeleted]);
+        state._deletedPoIds = Array.from(delSet);
         const byPo = new Map();
         (state.purchaseOrders || []).forEach(p => { if (p && p.id && !delSet.has(p.id)) byPo.set(p.id, p); });
         (poR.data || []).forEach(p => {
@@ -1104,6 +1107,9 @@ export async function refreshFromCloud() {
         const sv = setR.data[0].value;
         if (Array.isArray(sv.recipeSuggestions)) state.recipeSuggestions = sv.recipeSuggestions;
         if (Array.isArray(sv.menuSuggestions)) state.menuSuggestions = sv.menuSuggestions;
+        if (Array.isArray(sv.deletedPoIds)) {
+          state._deletedPoIds = Array.from(new Set([...(state._deletedPoIds || []), ...sv.deletedPoIds]));
+        }
         if (Array.isArray(sv.donations)) {
           const byDon = new Map();
           [...sv.donations, ...(state.donations || [])].forEach(d => { if (d && d.id && !byDon.has(d.id)) byDon.set(d.id, d); });
