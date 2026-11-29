@@ -35,7 +35,7 @@ import { renderReceive, showDonationTaxReceiptModal } from './views/receive.js';
 import { renderMenu, showMenuPrintSuiteModal, showBulkMenuModal } from './views/menu.js';
 import { renderPrep } from './views/prep.js';
 import { renderRecipes, COMMUNITY_KITCHEN_STARTERS } from './views/recipes.js';
-import { renderSafety } from './views/safety.js';
+import { renderSafety, showBlankSafetySheetModal, showManualSafetyEntryModal } from './views/safety.js';
 import { renderStorage } from './views/storage.js';
 import { renderChecklists } from './views/checklists.js';
 import { renderForecasting, destroyForecastChart } from './views/forecasting.js';
@@ -2601,6 +2601,7 @@ document.addEventListener('change', (e) => {
   if (e.target.id === 'order-hz') { state._orderHorizon = e.target.value; render(); return; }
   if (e.target.id === 'fc-whatif-meal') { state._fcMealFilter = e.target.value; render(); return; }
   if (e.target.id === 'fc-whatif-circ') { state._fcCircFilter = e.target.value; render(); return; }
+  if (e.target.id === 'safety-ref-date') { state._safetyRefDate = e.target.value || localDateStr(); render(); return; }
   if (e.target.id === 'rep-month') { state.reportMonth = e.target.value; render(); return; }
 
   if (e.target.name === 'donItemId') {
@@ -2693,6 +2694,23 @@ document.addEventListener('change', (e) => {
     }
     return;
   }
+
+  // Safety Log Period, Blank Clipboard Print & Manual Past Entry
+  const safPerBtn = e.target.closest('[data-safety-period]');
+  if (safPerBtn) {
+    state._safetyPeriod = safPerBtn.dataset.safetyPeriod;
+    render();
+    return;
+  }
+  if (e.target.closest('#btn-print-blank-safety')) {
+    showBlankSafetySheetModal();
+    return;
+  }
+  if (e.target.closest('#btn-enter-manual-safety')) {
+    showManualSafetyEntryModal(state._safetyRefDate || localDateStr());
+    return;
+  }
+
   if (e.target.dataset.tempIdx !== undefined) {
     const today = localDateStr();
     const log = state.safetyLogs[today] = state.safetyLogs[today] || { temps: {}, cleaning: {} };
@@ -3759,6 +3777,28 @@ document.addEventListener('submit', (e) => {
     closeModal();
     render();
     showToast(`Saved ${count} past attendance record(s)`);
+    return;
+  }
+
+
+  if (e.target.id === 'form-manual-safety-log') {
+    const ds = String(fd.get('logDate') || localDateStr()).trim();
+    const loggedBy = String(fd.get('loggedBy') || getActiveUser().name).trim();
+    state.safetyLogs = state.safetyLogs || {};
+    const entry = state.safetyLogs[ds] = state.safetyLogs[ds] || { temps: {}, cleaning: {} };
+    TEMP_CHECKS.forEach((_, i) => {
+      const raw = String(fd.get('temp_' + i) ?? '').trim();
+      entry.temps[i] = raw === '' ? null : parseFloat(raw);
+    });
+    CLEANING_TASKS.forEach((_, i) => {
+      entry.cleaning[i] = fd.get('clean_' + i) === 'on';
+    });
+    entry.logged_by = loggedBy;
+    logActivity('SAFETY MANUAL LOG', `Entered manual safety log for ${ds} (by ${loggedBy})`);
+    closeModal();
+    saveState();
+    render();
+    showToast(`Saved manual safety log for ${ds}!`);
     return;
   }
 
