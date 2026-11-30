@@ -8,7 +8,7 @@ function ensureBlankRows(draft, zone) {
   if (!draft.blankRowsByZone) draft.blankRowsByZone = {};
   if (!Array.isArray(draft.blankRowsByZone[zone]) || draft.blankRowsByZone[zone].length < 30) {
     const existing = Array.isArray(draft.blankRowsByZone[zone]) ? draft.blankRowsByZone[zone] : [];
-    draft.blankRowsByZone[zone] = Array.from({ length: 25 }, (_, idx) => existing[idx] || { name: '', unit: '', qty: '' });
+    draft.blankRowsByZone[zone] = Array.from({ length: Math.max(25, (blankRows && blankRows.length) || 25) }, (_, idx) => existing[idx] || { name: '', unit: '', qty: '' });
   }
   return draft.blankRowsByZone[zone];
 }
@@ -53,7 +53,8 @@ export function renderRecords(main) {
           </div>
           <div class="flex flex-wrap items-center gap-1.5 no-print"><button type="button" id="btn-print-blind-sheet" class="px-3.5 py-1.5 rounded-lg bg-white text-[#1b365d] text-xs font-extrabold shadow hover:bg-slate-100">Print Blank 25-Line Sheet (${esc(selZone === 'ALL' ? 'All Sections' : selZone)})</button>
        ${totalEntered ? `<button type="button" id="btn-clear-blind-draft" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold">Clear Draft (${totalEntered})</button>` : ''}
-       <button type="button" id="btn-review-blind" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Review &amp; Reconcile (${totalEntered})</button></div>
+       <button type="button" id="btn-review-blind" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Review &amp; Reconcile (${totalEntered})</button>
+        <button type="button" id="btn-load-stockroom-74" class="kms-btn-alt px-3 py-1.5 text-xs">Load Stockroom Sheet (74)</button></div>
         </div>
       </div>
     
@@ -68,7 +69,7 @@ export function renderRecords(main) {
             const locItems = activeItems.filter(x => x.location === loc);
             const catDone = locItems.filter(x => counts[x.id] !== '' && counts[x.id] !== undefined).length;
             const isOn = selZone === loc;
-            const badge = mode === 'blank30' ? `${blankDone}/25 lines` : `${catDone}/${locItems.length}`;
+            const badge = mode === 'blank30' ? `${blankDone} lines` : `${catDone}/${locItems.length}`;
             return `<button type="button" data-blind-zone="${esc(loc)}" class="px-3 py-1.5 rounded-lg font-semibold border transition ${isOn ? 'bg-[#b3122b] text-white border-[#b3122b]' : 'border-[var(--line)] hover:bg-black/5'}">${esc(loc)} <span class="opacity-80">(${badge})</span></button>`;
           }).join('')}
           <button type="button" data-blind-zone="ALL" class="px-3 py-1.5 rounded-lg font-semibold border transition ${selZone === 'ALL' ? 'bg-[#1b365d] text-white border-[#1b365d]' : 'border-[var(--line)] hover:bg-black/5'}">All Sections (${mode === 'blank30' ? `${blankEnteredCount} lines` : `${catalogEntered}/${activeItems.length}`})</button>
@@ -83,7 +84,7 @@ export function renderRecords(main) {
             <button type="button" data-blind-mode="hardcopy" class="px-3 py-1.5 rounded-lg font-semibold border ${mode === 'hardcopy' ? 'bg-[#1b365d] text-white border-[#1b365d]' : 'border-[var(--line)] hover:bg-black/5'}">Catalog Fast Tab</button>
           </div>
           ${mode === 'blank30'
-            ? `<span class="opacity-75 font-semibold">Counting Section: <strong>${esc(activeBlankZone)}</strong> (25 blank lines)</span>`
+            ? `<span class="opacity-75 font-semibold">Counting Section: <strong>${esc(activeBlankZone)}</strong> </span>`
             : `<input id="blind-search-inp" type="text" value="${esc(draft.search || '')}" placeholder="Filter items in ${esc(selZone === 'ALL' ? 'All Sections' : selZone)}..." class="kms-input text-xs w-60 max-w-full" />`}
         </div>
 
@@ -123,6 +124,10 @@ export function renderRecords(main) {
               </tbody>
             </table>
           </div>
+      <div class="flex items-center justify-between pt-2">
+        <button type="button" id="btn-blind-add-10" class="kms-btn-navy px-3 py-1.5 text-xs">+ Add 10 Lines</button>
+        <span class="text-xs opacity-70">Add as many lines as needed for this section.</span>
+      </div>
         ` : !sectionItems.length ? '<p class="text-xs opacity-70 py-2">No matching items in this section.</p>' : mode === 'hardcopy' ? `
           <div class="overflow-x-auto border border-[var(--line)] rounded-lg">
             <table class="w-full text-left text-xs border-collapse">

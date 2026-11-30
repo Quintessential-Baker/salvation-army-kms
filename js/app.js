@@ -39,7 +39,7 @@ import { renderSafety, showBlankSafetySheetModal, showManualSafetyEntryModal } f
 import { renderStorage } from './views/storage.js';
 import { renderChecklists } from './views/checklists.js';
 import { renderForecasting, destroyForecastChart } from './views/forecasting.js';
-import { renderRecords } from './views/records.js';
+import { renderRecords } from './views/records.js?v=1796053229518';
 import { renderReport } from './views/report.js';
 import { renderUsers } from './views/users.js';
 import {
@@ -6249,3 +6249,403 @@ setInterval(() => {
     tcOpenLoginPopup(false);
   }
 }, 1000);
+
+// === STOCKROOM_74_AND_EXPAND_ROWS ===
+const STOCKROOM_SHEET_74 = [
+  {
+    "name": "Sugar",
+    "unit": "25 lb bag",
+    "qty": 1
+  },
+  {
+    "name": "Salt",
+    "unit": "25 lb bag",
+    "qty": 1
+  },
+  {
+    "name": "Flour",
+    "unit": "50 lb bag",
+    "qty": 1
+  },
+  {
+    "name": "Fry Oil",
+    "unit": "35 lb jug",
+    "qty": 2
+  },
+  {
+    "name": "Vegetable Oil",
+    "unit": "48 oz bottle",
+    "qty": 23
+  },
+  {
+    "name": "Syrup",
+    "unit": "36 oz bottle",
+    "qty": 11
+  },
+  {
+    "name": "Saltines",
+    "unit": "500 pk case",
+    "qty": 1
+  },
+  {
+    "name": "Rice",
+    "unit": "2 lb bag",
+    "qty": 112
+  },
+  {
+    "name": "Kidney Beans (dry)",
+    "unit": "1 lb bag",
+    "qty": 2
+  },
+  {
+    "name": "Lima Beans",
+    "unit": "1 lb bag",
+    "qty": 2
+  },
+  {
+    "name": "Corn (15 oz)",
+    "unit": "15 oz can",
+    "qty": 62
+  },
+  {
+    "name": "Mixed Veg",
+    "unit": "15 oz can",
+    "qty": 58
+  },
+  {
+    "name": "Cut Green Beans",
+    "unit": "15 oz can",
+    "qty": 54
+  },
+  {
+    "name": "Apricots",
+    "unit": "15 oz can",
+    "qty": 31
+  },
+  {
+    "name": "Mixed Fruit",
+    "unit": "15 oz can",
+    "qty": 92
+  },
+  {
+    "name": "Peaches",
+    "unit": "15 oz can",
+    "qty": 86
+  },
+  {
+    "name": "Stuffing Mix",
+    "unit": "49.8 oz",
+    "qty": 2
+  },
+  {
+    "name": "Artichoke Hearts",
+    "unit": "#10 can",
+    "qty": 1
+  },
+  {
+    "name": "Seasoned Bread Crumbs",
+    "unit": "46 oz",
+    "qty": 2
+  },
+  {
+    "name": "Brown Gravy",
+    "unit": "21 oz",
+    "qty": 2
+  },
+  {
+    "name": "Beef Stew",
+    "unit": "#10 can",
+    "qty": 6
+  },
+  {
+    "name": "Honey Corn Bread Mix",
+    "unit": "5 lb",
+    "qty": 1
+  },
+  {
+    "name": "Cheddar Cheese",
+    "unit": "#10 can",
+    "qty": 1
+  },
+  {
+    "name": "Beef Gravy",
+    "unit": "50 oz can",
+    "qty": 24
+  },
+  {
+    "name": "Tomato Soup",
+    "unit": "50 oz can",
+    "qty": 12
+  },
+  {
+    "name": "Flour Tortillas",
+    "unit": "12 pk",
+    "qty": 6
+  },
+  {
+    "name": "Scalloped Potatoes",
+    "unit": "36 oz",
+    "qty": 11
+  },
+  {
+    "name": "Mashed Potatoes",
+    "unit": "51.84 oz",
+    "qty": 8
+  },
+  {
+    "name": "Italian Dressing Packets",
+    "unit": "box",
+    "qty": 1
+  },
+  {
+    "name": "Mustard Packets",
+    "unit": "box",
+    "qty": 1
+  },
+  {
+    "name": "Yellow Mustard",
+    "unit": "114 oz bottle",
+    "qty": 1
+  },
+  {
+    "name": "Ketchup",
+    "unit": "114 oz bottle",
+    "qty": 1
+  },
+  {
+    "name": "Manwich",
+    "unit": "#10 can",
+    "qty": 2
+  },
+  {
+    "name": "Tuna",
+    "unit": "48 oz can",
+    "qty": 6
+  },
+  {
+    "name": "Creamer Cups",
+    "unit": "box",
+    "qty": 1
+  },
+  {
+    "name": "Black Beans",
+    "unit": "#10 can",
+    "qty": 2
+  },
+  {
+    "name": "Pork & Beans",
+    "unit": "#10 can",
+    "qty": 6
+  },
+  {
+    "name": "Whole Potatoes",
+    "unit": "#10 can",
+    "qty": 2
+  },
+  {
+    "name": "Corn (#10)",
+    "unit": "#10 can",
+    "qty": 1
+  },
+  {
+    "name": "Peas",
+    "unit": "#10 can",
+    "qty": 2
+  },
+  {
+    "name": "Vanilla Pudding",
+    "unit": "#10 can",
+    "qty": 4
+  },
+  {
+    "name": "Butterscotch Pudding",
+    "unit": "#10 can",
+    "qty": 1
+  },
+  {
+    "name": "Chocolate Pudding",
+    "unit": "#10 can",
+    "qty": 2
+  },
+  {
+    "name": "Pineapple",
+    "unit": "#10 can",
+    "qty": 1
+  },
+  {
+    "name": "Pears",
+    "unit": "#10 can",
+    "qty": 2
+  },
+  {
+    "name": "Cranberry Sauce",
+    "unit": "#10 can",
+    "qty": 4
+  },
+  {
+    "name": "Sausage Gravy",
+    "unit": "#10 can",
+    "qty": 1
+  },
+  {
+    "name": "Chicken Gravy",
+    "unit": "50 oz can",
+    "qty": 5
+  },
+  {
+    "name": "Assorted Chips",
+    "unit": "box",
+    "qty": 3
+  },
+  {
+    "name": "Straws",
+    "unit": "500 ct box",
+    "qty": 2
+  },
+  {
+    "name": "Tortilla Chips",
+    "unit": "1 lb bag",
+    "qty": 7
+  },
+  {
+    "name": "Macaroni",
+    "unit": "1 lb",
+    "qty": 47
+  },
+  {
+    "name": "Bowtie Pasta",
+    "unit": "1 lb",
+    "qty": 3
+  },
+  {
+    "name": "Penne",
+    "unit": "1 lb",
+    "qty": 6
+  },
+  {
+    "name": "Red Pepper",
+    "unit": "38 oz bottle",
+    "qty": 1
+  },
+  {
+    "name": "Chives",
+    "unit": "38 oz bottle",
+    "qty": 2
+  },
+  {
+    "name": "Poppy Seeds",
+    "unit": "38 oz bottle",
+    "qty": 2
+  },
+  {
+    "name": "Pepper",
+    "unit": "38 oz bottle",
+    "qty": 2
+  },
+  {
+    "name": "Baking Powder",
+    "unit": "38 oz bottle",
+    "qty": 1
+  },
+  {
+    "name": "Allspice",
+    "unit": "38 oz bottle",
+    "qty": 1
+  },
+  {
+    "name": "Tomato Sauce",
+    "unit": "#10 can",
+    "qty": 7
+  },
+  {
+    "name": "Egg Noodles",
+    "unit": "5 lb",
+    "qty": 1
+  },
+  {
+    "name": "Balsamic Vinegar",
+    "unit": "24 oz bottle",
+    "qty": 1
+  },
+  {
+    "name": "1% Milk (shelf-stable)",
+    "unit": "32 oz",
+    "qty": 1
+  },
+  {
+    "name": "Refried Beans",
+    "unit": "32 oz",
+    "qty": 1
+  },
+  {
+    "name": "Olives",
+    "unit": "15 oz can",
+    "qty": 6
+  },
+  {
+    "name": "Kidney Beans (canned)",
+    "unit": "15 oz can",
+    "qty": 164
+  },
+  {
+    "name": "Noodles",
+    "unit": "5 lb",
+    "qty": 1
+  },
+  {
+    "name": "Ranch",
+    "unit": "1 gal",
+    "qty": 3
+  },
+  {
+    "name": "Honey French",
+    "unit": "1 gal",
+    "qty": 1
+  },
+  {
+    "name": "Heavy Mayo",
+    "unit": "1 gal",
+    "qty": 1
+  },
+  {
+    "name": "French",
+    "unit": "1 gal",
+    "qty": 1
+  },
+  {
+    "name": "Blue Raspberry",
+    "unit": "1 gal",
+    "qty": 1
+  },
+  {
+    "name": "Cherry",
+    "unit": "1 gal",
+    "qty": 2
+  }
+];
+
+document.addEventListener('click', (e) => {
+  if (e.target?.closest?.('#btn-blind-add-10')) {
+    if (!state.blindDraft) state.blindDraft = { zone: 'Stockroom', mode: 'blank30', blankRowsByZone: {} };
+    if (!state.blindDraft.blankRowsByZone) state.blindDraft.blankRowsByZone = {};
+    const z = state.blindDraft.zone || 'Stockroom';
+    const rows = Array.isArray(state.blindDraft.blankRowsByZone[z]) ? state.blindDraft.blankRowsByZone[z] : [];
+    while (rows.length < 25) rows.push({ name: '', unit: '', qty: '' });
+    for (let i = 0; i < 10; i++) rows.push({ name: '', unit: '', qty: '' });
+    state.blindDraft.blankRowsByZone[z] = rows;
+    if (typeof saveState === 'function') saveState();
+    if (typeof render === 'function') render();
+    return;
+  }
+
+  if (e.target?.closest?.('#btn-load-stockroom-74')) {
+    if (!state.blindDraft) state.blindDraft = { zone: 'Stockroom', mode: 'blank30', blankRowsByZone: {} };
+    if (!state.blindDraft.blankRowsByZone) state.blindDraft.blankRowsByZone = {};
+    state.blindDraft.zone = 'Stockroom';
+    state.blindDraft.mode = 'blank30';
+    state.blindDraft.blankRowsByZone['Stockroom'] = STOCKROOM_SHEET_74.map(r => ({ ...r }));
+    if (typeof saveState === 'function') saveState();
+    if (typeof render === 'function') render();
+    if (typeof showToast === 'function') showToast('Loaded all 74 Stockroom items. Click Review & Reconcile to apply to Living Stock.');
+  }
+});
