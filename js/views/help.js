@@ -107,3 +107,13 @@ export function renderHelp(main) {
     window.__hydrateTrainingCenter();
   }
 }
+
+// Compatibility exports for remaining imports (banners intentionally empty)
+export function renderPageGuideBanner() { return ''; }
+export function tourState() { return ''; }
+export function getRoleTourSteps() { return []; }
+export function lastDiagnosticReport() { return ''; }
+export function runSystemDiagnostics() { return ''; }
+export function showDiagnosticModal() { return ''; }
+export function runTourStepDemo() { return []; }
+export function restoreTourDemoSandbox() { return ''; }
