@@ -802,13 +802,7 @@ document.addEventListener('click', (e) => {
   if (tabBtn) { state.activeTab = tabBtn.dataset.tab; state.selectedSheetDate = null; saveState(); render(); return; }
 
   // Page Quick Guide & Task Finder Controls
-  if (e.target.closest('#btn-quick-help')) {
-    if (!state.dismissedGuides) state.dismissedGuides = {};
-    state.dismissedGuides[state.activeTab] = !state.dismissedGuides[state.activeTab];
-    saveState();
-    render();
-    return;
-  }
+  
   const hideGuideBtn = e.target.closest('[data-hide-guide]');
   if (hideGuideBtn) {
     if (!state.dismissedGuides) state.dismissedGuides = {};
@@ -5108,7 +5102,7 @@ function renderTrainingPopup(forceAll = false) {
     cur.retrainQueueByUser[userKey] = [...prevRetrain];
     saveTrainingStore(cur);
     modal.remove();
-    hydrateTrainingCenterUI();
+    if (document.getElementById("kms-help-root")) hydrateTrainingCenterUI();
   });
 }
 
@@ -5169,7 +5163,7 @@ function hydrateTrainingCenterUI() {
       cur.completedByUser[userKey] = [...d];
       cur.retrainQueueByUser[userKey] = [...r];
       saveTrainingStore(cur);
-      hydrateTrainingCenterUI();
+      if (document.getElementById("kms-help-root")) hydrateTrainingCenterUI();
     });
   });
 
@@ -5199,7 +5193,7 @@ function hydrateTrainingCenterUI() {
       cur.retrainQueueByUser[userKey] = queue;
       saveTrainingStore(cur);
       renderTrainingPopup(false);
-      hydrateTrainingCenterUI();
+      if (document.getElementById("kms-help-root")) hydrateTrainingCenterUI();
     });
   });
 
@@ -5229,7 +5223,7 @@ function hydrateTrainingCenterUI() {
     if (tEl) tEl.value = '';
     if (gEl) gEl.value = '';
     if (bEl) bEl.value = '';
-    hydrateTrainingCenterUI();
+    if (document.getElementById("kms-help-root")) hydrateTrainingCenterUI();
   }, { once: true });
 
   document.getElementById('btn-trigger-retraining')?.addEventListener('click', () => {
@@ -5262,7 +5256,7 @@ function maybeShowPostLoginTrainingPopup() {
 
 window.addEventListener('kms:unlocked', () => {
   setTimeout(() => {
-    hydrateTrainingCenterUI();
+    if (document.getElementById("kms-help-root")) hydrateTrainingCenterUI();
     maybeShowPostLoginTrainingPopup();
   }, 150);
 });
@@ -5520,7 +5514,7 @@ function wirePolicyUpdateControls() {
 }
 
 setInterval(() => {
-  wirePolicyUpdateControls();
+  if (document.getElementById("kms-help-root")) wirePolicyUpdateControls();
   if (getActiveSessionUser() && !document.getElementById('kms-version-policy-modal')) {
     const pending = getUnacknowledgedModulesForActiveUser();
     if (pending.length) {

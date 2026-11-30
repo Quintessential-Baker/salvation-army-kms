@@ -313,43 +313,74 @@ export function renderPageGuideBanner(tabId) {
   if (state.dismissedGuides && state.dismissedGuides[tabId]) return '';
   return `
 
-      <div id="kms-policy-update-controls" class="kms-card p-4 space-y-3 border-l-4 border-l-[#b3122b]">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 class="text-sm font-extrabold uppercase tracking-wider text-[#1b365d]">Policy &amp; Training Update + Login Acknowledgment Log</h3>
-            <p class="text-xs opacity-75">Bump the version when adding or updating a policy/training module so it pops up on next login until acknowledged and logged.</p>
-          </div>
-          <button type="button" id="btn-review-pending-policies" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1b365d] text-white">
-            Preview Login Popup
-          </button>
+  <div id="kms-help-root" class="space-y-4">
+    <!-- Consolidated Help, Training & Support Hub -->
+    <div class="kms-card p-4 space-y-3 border-l-4 border-l-[#1b365d]">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-3">
+        <div>
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#b3122b]">The Salvation Army · Butler, PA</div>
+          <h2 class="text-base font-extrabold text-[#1b365d]">Kitchen Training, SOPs &amp; App Support</h2>
+          <p class="text-xs opacity-75">All onboarding modules, policy acknowledgments, kitchen SOPs, guided walkthroughs, and diagnostics in one place.</p>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-2 text-xs">
-          <input id="tr-mod-title" type="text" placeholder="Policy or Training Title" class="px-2.5 py-1.5 rounded border border-[var(--line)] bg-white" />
-          <input id="tr-mod-version" type="text" value="v1.1" placeholder="Version (e.g., v1.1)" class="px-2.5 py-1.5 rounded border border-[var(--line)] bg-white" />
-          <select id="tr-mod-target" class="px-2.5 py-1.5 rounded border border-[var(--line)] bg-white">
-            <option value="ALL">All Users</option>
-            <option value="VOLUNTEER">Volunteers</option>
-            <option value="STAFF">Staff</option>
-            <option value="MANAGER">Managers &amp; Admins</option>
-          </select>
-          <input id="tr-mod-tag" type="text" value="Required Policy Update" placeholder="Category Tag" class="px-2.5 py-1.5 rounded border border-[var(--line)] bg-white" />
-        </div>
-        <textarea id="tr-mod-body" rows="2" placeholder="Write the new or updated policy / training instructions clearly..." class="w-full px-2.5 py-1.5 rounded border border-[var(--line)] bg-white text-xs"></textarea>
         <div class="flex flex-wrap gap-2">
-          <button type="button" id="btn-publish-policy-update" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1b365d] text-white">
-            Save &amp; Require Next Login
-          </button>
-          <button type="button" id="btn-force-retrain-version" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#b3122b] text-white">
-            Bump Version &amp; Retrain All
-          </button>
-        </div>
-        <div class="pt-2 border-t border-[var(--line)]">
-          <div class="text-xs font-bold text-[#1b365d] mb-1.5">Completion &amp; Acknowledgment Log</div>
-          <div id="kms-policy-completion-log" class="space-y-1 text-xs max-h-44 overflow-y-auto"></div>
+          <button type="button" id="btn-review-pending-policies" class="kms-btn-navy px-3 py-1.5 text-xs">Open Training / Policy Check</button>
+          <button type="button" onclick="document.getElementById('btn-start-tour')?.click()" class="kms-btn-alt px-3 py-1.5 text-xs">Start Guided Tour</button>
         </div>
       </div>
 
-    <div class="kms-card p-4 space-y-3 border-l-4 border-l-[#b3122b]">
+      <!-- Section 1: Manager / Admin Policy & Training Update Publisher -->
+      <div id="kms-policy-update-controls" class="p-3.5 rounded-lg border border-[var(--line)] bg-slate-50/70 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#1b365d]">1. Training &amp; Policy Updates (Next-Login Popup + Completion Log)</h3>
+            <p class="text-xs opacity-75">Add a new policy/training module or bump the version so staff &amp; volunteers see it on their next login and have completion logged.</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-2 text-xs">
+          <input id="tr-mod-title" type="text" placeholder="Module or Policy Title" class="kms-input text-xs" />
+          <input id="tr-mod-version" type="text" value="v1.1" placeholder="Version (e.g., v1.1)" class="kms-input text-xs" />
+          <select id="tr-mod-target" class="kms-input text-xs">
+            <option value="ALL">All Users</option>
+            <option value="VOLUNTEER">Volunteers Only</option>
+            <option value="STAFF">Staff Only</option>
+            <option value="MANAGER">Managers &amp; Admins</option>
+          </select>
+          <input id="tr-mod-tag" type="text" value="Required Policy Update" placeholder="Tag (e.g., Food Safety)" class="kms-input text-xs" />
+        </div>
+        <textarea id="tr-mod-body" rows="2" placeholder="Write clear, step-by-step policy or training instructions..." class="kms-input w-full text-xs"></textarea>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" id="btn-publish-policy-update" class="kms-btn-navy px-3 py-1.5 text-xs">Save &amp; Require at Next Login</button>
+          <button type="button" id="btn-force-retrain-version" class="kms-btn-primary px-3 py-1.5 text-xs">Bump Version &amp; Retrain All</button>
+        </div>
+        <div class="pt-2 border-t border-[var(--line)]">
+          <div class="text-xs font-bold text-[#1b365d] mb-1">Acknowledgment &amp; Completion Log</div>
+          <div id="kms-policy-completion-log" class="space-y-1 text-xs max-h-40 overflow-y-auto"></div>
+        </div>
+      </div>
+
+      <!-- Section 2: Butler, PA Kitchen & App Quick Reference -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs pt-1">
+        <div class="p-3 rounded-lg border border-[var(--line)] space-y-1">
+          <div class="font-bold text-[#1b365d]">Shift Hours &amp; Kitchen Safety</div>
+          <p class="opacity-85"><strong>Mon/Tue/Wed/Fri:</strong> 8:30 AM–2:30 PM (Lunch 11:30 AM–12:30 PM). <strong>Thursday:</strong> Prep, inventory &amp; admin. Wash hands <strong>20 seconds</strong>, wear single-use gloves for ready-to-eat food, and call out <strong>"Behind," "Hot,"</strong> or <strong>"Sharp."</strong></p>
+        </div>
+        <div class="p-3 rounded-lg border border-[var(--line)] space-y-1">
+          <div class="font-bold text-[#1b365d]">Temps, Cooling, Sink &amp; FIFO Labels</div>
+          <p class="opacity-85">Danger zone: <strong>41°F–135°F</strong>. Cold/salad bar <strong>≤ 41°F</strong>, hot hold <strong>≥ 135°F</strong>, poultry/reheat <strong>≥ 165°F</strong>. Cool 135°F → 70°F in 2h and ≤ 41°F in 6h. 3-sink: scrape, wash, rinse, sanitize (test strip), air-dry. Label prep/opened items (≤ 7 days FIFO); never mix fresh into old pans.</p>
+        </div>
+        <div class="p-3 rounded-lg border border-[var(--line)] space-y-1">
+          <div class="font-bold text-[#1b365d]">Stock Logs, Friday Counts &amp; Orders</div>
+          <p class="opacity-85">Log <strong>Store-Use</strong> and <strong>Waste / Spoilage ("Crack")</strong> right away, run physical counts on <strong>Fridays</strong>, and finalize monthly vendor orders by the <strong>3rd Friday</strong>.</p>
+        </div>
+        <div class="p-3 rounded-lg border border-[var(--line)] space-y-1">
+          <div class="font-bold text-[#1b365d]">Roles, PINs &amp; Shared Tablet Lock</div>
+          <p class="opacity-85">Sign in with your own PIN and lock the screen when stepping away. <strong>Volunteers &amp; Staff</strong> handle prep, safety logs, and check-ins; <strong>Managers &amp; Admins</strong> approve orders, manage pars/users, and run reports.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+      <div class="kms-card p-4 space-y-3 border-l-4 border-l-[#b3122b]">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 class="text-sm font-extrabold uppercase tracking-wider text-[#1b365d]">Volunteer Onboarding &amp; ServSafe Mastery Check</h3>
