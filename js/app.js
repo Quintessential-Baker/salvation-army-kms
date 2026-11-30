@@ -46,7 +46,7 @@ import {
   renderHelp, renderPageGuideBanner, tourState, getRoleTourSteps,
   lastDiagnosticReport, runSystemDiagnostics, showDiagnosticModal,
   runTourStepDemo, restoreTourDemoSandbox
-} from './views/help.js';
+} from './views/help.js?v=1796015404888';
 
 let trainingStep = 0;
 
@@ -5322,18 +5322,7 @@ function savePolicyState(st) {
 }
 
 function getActiveSessionUser() {
-  try {
-    if (typeof state !== 'undefined' && state && state.isLocked) return null;
-    const u = (typeof state !== 'undefined' && state.currentUser) ? state.currentUser : null;
-    if (!u || !(u.id || u.username || u.name)) return null;
-    return {
-      key: String(u.id || u.username || u.name),
-      name: String(u.name || u.username || 'Kitchen User'),
-      role: String(u.role || 'STAFF').toUpperCase()
-    };
-  } catch (_) {
-    return null;
-  }
+  return typeof tcCurrentUser === 'function' ? tcCurrentUser() : null;
 }
 
 function getUnacknowledgedModulesForActiveUser() {
@@ -5873,9 +5862,11 @@ function tcSave(data) {
 
 function tcCurrentUser() {
   try {
-    if (typeof state === 'undefined' || !state || state.isLocked || !state.currentUser) return null;
-    const u = state.currentUser;
-    if (!(u.id || u.username || u.name)) return null;
+    const lockEl = document.getElementById('lock-screen') || document.getElementById('pin-lock-overlay');
+    if (lockEl && !lockEl.classList.contains('hidden')) return null;
+    if (typeof state !== 'undefined' && state && (state.isLocked || state.locked)) return null;
+    const u = (typeof getActiveUser === 'function' ? getActiveUser() : null) || (typeof state !== 'undefined' ? state.currentUser : null);
+    if (!u || !(u.id || u.username || u.name)) return null;
     return {
       key: String(u.id || u.username || u.name),
       name: String(u.name || u.username || 'User'),

@@ -1,10 +1,10 @@
-import { state, isMgmtOrHigher } from '../state.js';
+import { state, getActiveUser, isMgmtOrHigher } from '../state.js';
 
 export function renderHelp(main) {
   if (!main) return;
-  const user = state.currentUser || { id: 'guest', name: 'Guest', role: 'VOLUNTEER' };
+  const user = (typeof getActiveUser === 'function' ? getActiveUser() : null) || state.currentUser || { id: 'guest', name: 'Guest', role: 'VOLUNTEER' };
   const role = String(user.role || 'VOLUNTEER').toUpperCase();
-  const canManage = isMgmtOrHigher ? isMgmtOrHigher() : (role === 'ADMIN' || role === 'MANAGER');
+  const canManage = (typeof isMgmtOrHigher === 'function' ? isMgmtOrHigher(user) : false) || role === 'ADMIN' || role === 'MANAGER';
 
   main.innerHTML = `
     <div id="kms-help-root" class="space-y-4">
