@@ -312,6 +312,38 @@ export function renderPageGuideBanner(tabId) {
   if (!g) return '';
   if (state.dismissedGuides && state.dismissedGuides[tabId]) return '';
   return `
+
+    <div class="kms-card p-4 space-y-3 border-l-4 border-l-[#b3122b]">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm font-extrabold uppercase tracking-wider text-[#1b365d]">Volunteer Onboarding &amp; ServSafe Mastery Check</h3>
+          <p class="text-xs opacity-75">Butler, PA Kitchen Standards · Handwashing (20s), Danger Zone (41°F–135°F), Cooler Order &amp; 3-Sink Sanitization</p>
+        </div>
+        <span class="text-[11px] font-bold px-2.5 py-1 rounded bg-amber-100 text-amber-900">M/T/W/F Service · Thu Prep/Audit</span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+        <div class="p-3 rounded-lg border border-[var(--line)] space-y-1.5">
+          <div class="font-bold">1. Walk-In Cooler Top-to-Bottom Order</div>
+          <p class="opacity-80">Ready-to-eat &amp; produce on top → whole cuts/deli → ground meats → poultry on bottom shelf (prevents cross-contamination drips).</p>
+          <label class="flex items-center gap-2 font-semibold pt-1"><input type="checkbox" class="servsafe-drill-check" /> Verified cooler shelf order &amp; covered/labeled pans</label>
+        </div>
+        <div class="p-3 rounded-lg border border-[var(--line)] space-y-1.5">
+          <div class="font-bold">2. Cooking, Hot Holding &amp; Cooling</div>
+          <p class="opacity-80">Poultry/stuffed/reheat ≥165°F; hot hold ≥135°F; cold storage ≤41°F. Cool 135°F → 70°F in 2 hrs and ≤41°F within 6 hrs total.</p>
+          <label class="flex items-center gap-2 font-semibold pt-1"><input type="checkbox" class="servsafe-drill-check" /> Verified probe calibration (32°F ice) &amp; temp logs</label>
+        </div>
+        <div class="p-3 rounded-lg border border-[var(--line)] space-y-1.5">
+          <div class="font-bold">3. 3-Compartment Sink &amp; Day-Dot Labels</div>
+          <p class="opacity-80">Scrape/pre-rinse → Wash (detergent ≥110°F) → Rinse (clean water) → Sanitize (test strip) → Air-dry. Label stored items with item, date &amp; use-by.</p>
+          <label class="flex items-center gap-2 font-semibold pt-1"><input type="checkbox" class="servsafe-drill-check" /> Verified sink steps, test strips &amp; FIFO date labels</label>
+        </div>
+        <div class="p-3 rounded-lg border border-[var(--line)] space-y-1.5">
+          <div class="font-bold">4. Handwashing, Gloves &amp; Shift Rhythm</div>
+          <p class="opacity-80">20-sec soap &amp; warm water handwash + fresh gloves between tasks/zones; auto-lock after 5 min idle; weekly fryer boil-out &amp; Thu inventory/prep.</p>
+          <label class="flex items-center gap-2 font-semibold pt-1"><input type="checkbox" class="servsafe-drill-check" /> Reviewed role boundaries &amp; shift closeout flow</label>
+        </div>
+      </div>
+    </div>
     <div class="mb-4 kms-card p-3.5 border-l-4 border-l-emerald-600 bg-emerald-50/40 no-print">
       <div class="flex items-start justify-between gap-2">
         <div class="space-y-1 text-xs">
