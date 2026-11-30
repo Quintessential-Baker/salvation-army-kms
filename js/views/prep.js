@@ -256,6 +256,35 @@ export function renderPrep(main) {
       </div>
 
       <!-- Kitchen Prep Sign-Off Footer -->
+      <!-- End-of-Shift Kitchen Closeout Wizard (1:45 PM – 2:30 PM / Thu Prep & Audit) -->
+      <div class="kms-card p-4 space-y-2.5 border-l-4 border-l-[#0a1628] no-print">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold uppercase tracking-wider text-[#1b365d]">1-Click Kitchen Closeout &amp; Shift Wrap-Up</h3>
+            <p class="text-xs opacity-75">M/T/W/F closeout sequence (2-stage cooling ≤41°F, wash/rinse/sanitize/air-dry, trash out, usage/waste/spoilage &amp; tomorrow's pull)</p>
+          </div>
+          <span class="text-[11px] font-bold px-2.5 py-1 rounded bg-[#0a1628] text-white">Shift Closeout</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+          <label class="flex items-center gap-2 p-2 rounded-lg border border-[var(--line)] cursor-pointer">
+            <input type="checkbox" class="kitchen-closeout-chk" />
+            <span><strong>1. Rapid Cooling &amp; FIFO Labels:</strong> Shallow pans, 135°F → 70°F (2h) / ≤41°F (6h), 7-day max date labels</span>
+          </label>
+          <label class="flex items-center gap-2 p-2 rounded-lg border border-[var(--line)] cursor-pointer">
+            <input type="checkbox" class="kitchen-closeout-chk" />
+            <span><strong>2. Usage, Waste &amp; Spoilage Logged:</strong> Recorded store-use pulls, cracks/drops, and spoilage in Records</span>
+          </label>
+          <label class="flex items-center gap-2 p-2 rounded-lg border border-[var(--line)] cursor-pointer">
+            <input type="checkbox" class="kitchen-closeout-chk" />
+            <span><strong>3. 3-Sink, Surfaces, Floors &amp; Trash:</strong> Washed/sanitized/air-dried, mopped, trash hauled out, sanitizer tested</span>
+          </label>
+          <label class="flex items-center gap-2 p-2 rounded-lg border border-[var(--line)] cursor-pointer">
+            <input type="checkbox" class="kitchen-closeout-chk" />
+            <span><strong>4. Next-Day Pull &amp; Temps Verified:</strong> Freezers/coolers checked, tomorrow's thaw/pull set &amp; tablet locked</span>
+          </label>
+        </div>
+      </div>
+
       <div class="kms-card p-3.5 text-xs grid grid-cols-2 sm:grid-cols-4 gap-3 print-keep">
         <div class="border-b border-slate-400 pb-1 font-semibold">Pulled By:</div>
         <div class="border-b border-slate-400 pb-1 font-semibold">Pull Date / Time:</div>
