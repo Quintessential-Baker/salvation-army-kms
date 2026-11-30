@@ -1,8 +1,7 @@
-import {localDateStr, closeModal } from './utils.js';
+import {localDateStr, closeModal, LOCATIONS, TEMP_CHECKS, CLEANING_TASKS, STOCK_UNITS, normStockUnit, cleanItemName, addDays, dLabel, parseFlexibleDate, nowStamp, uid, esc, normUnit, formatKitchenFraction, formatKitchenAmt, isAnnouncementActiveToday, showToast, openModal, askConfirm } from './utils.js';
 // js/app.js?v=1796053455283'./utils.js';
 
-import {
-  STORAGE_KEY, SUPABASE_URL, SUPABASE_ANON_KEY, WEAK_PINS,
+import {STORAGE_KEY, SUPABASE_URL, SUPABASE_ANON_KEY, WEAK_PINS,
   state, undoSnapshot, sbClient, syncStatus, sessionPin,
   setRenderCallback, replaceState, setSessionPin, cloudManaged,
   saveState, getDefaultState, buildSeedInventory,
@@ -16,7 +15,7 @@ import {
   updateSyncUI, edgeFetch, rpcLogin, rpcSetPin, pinErrorText,
   randomTempPin, stripLocalPins, requireRelogin,
   syncToSupabase, forceLiveStatus, initSupabase
-, computeAccurateOrderSuggestions, getAlertConfig, buildWeeklyExecutiveDigest, evaluateSmartAlertTriggers, resetTo1113Inventory, loadDecember2026Menu } from './state.js';
+, computeAccurateOrderSuggestions, getAlertConfig, buildWeeklyExecutiveDigest, evaluateSmartAlertTriggers, resetTo1113Inventory, loadDecember2026Menu, getAutoHolidayAndOrderAnnouncements } from './state.js';
 window.getAlertConfig = window.getAlertConfig || function() { return Object.assign({ recipients: [], lowStock: false, dailySummary: false, fridayAudit: false, monthlyOrder: false, lastSent: '' }, (state && state.alertConfig) || {}); };
 
 import { renderDashboard } from './views/dashboard.js';
