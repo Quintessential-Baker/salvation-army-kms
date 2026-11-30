@@ -313,6 +313,42 @@ export function renderPageGuideBanner(tabId) {
   if (state.dismissedGuides && state.dismissedGuides[tabId]) return '';
   return `
 
+      <div id="kms-policy-update-controls" class="kms-card p-4 space-y-3 border-l-4 border-l-[#b3122b]">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold uppercase tracking-wider text-[#1b365d]">Policy &amp; Training Update + Login Acknowledgment Log</h3>
+            <p class="text-xs opacity-75">Bump the version when adding or updating a policy/training module so it pops up on next login until acknowledged and logged.</p>
+          </div>
+          <button type="button" id="btn-review-pending-policies" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1b365d] text-white">
+            Preview Login Popup
+          </button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-2 text-xs">
+          <input id="tr-mod-title" type="text" placeholder="Policy or Training Title" class="px-2.5 py-1.5 rounded border border-[var(--line)] bg-white" />
+          <input id="tr-mod-version" type="text" value="v1.1" placeholder="Version (e.g., v1.1)" class="px-2.5 py-1.5 rounded border border-[var(--line)] bg-white" />
+          <select id="tr-mod-target" class="px-2.5 py-1.5 rounded border border-[var(--line)] bg-white">
+            <option value="ALL">All Users</option>
+            <option value="VOLUNTEER">Volunteers</option>
+            <option value="STAFF">Staff</option>
+            <option value="MANAGER">Managers &amp; Admins</option>
+          </select>
+          <input id="tr-mod-tag" type="text" value="Required Policy Update" placeholder="Category Tag" class="px-2.5 py-1.5 rounded border border-[var(--line)] bg-white" />
+        </div>
+        <textarea id="tr-mod-body" rows="2" placeholder="Write the new or updated policy / training instructions clearly..." class="w-full px-2.5 py-1.5 rounded border border-[var(--line)] bg-white text-xs"></textarea>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" id="btn-publish-policy-update" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1b365d] text-white">
+            Save &amp; Require Next Login
+          </button>
+          <button type="button" id="btn-force-retrain-version" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#b3122b] text-white">
+            Bump Version &amp; Retrain All
+          </button>
+        </div>
+        <div class="pt-2 border-t border-[var(--line)]">
+          <div class="text-xs font-bold text-[#1b365d] mb-1.5">Completion &amp; Acknowledgment Log</div>
+          <div id="kms-policy-completion-log" class="space-y-1 text-xs max-h-44 overflow-y-auto"></div>
+        </div>
+      </div>
+
     <div class="kms-card p-4 space-y-3 border-l-4 border-l-[#b3122b]">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>

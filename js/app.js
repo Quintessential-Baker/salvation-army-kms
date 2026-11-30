@@ -5279,3 +5279,252 @@ setInterval(() => {
     }
   }
 }, 600);
+
+
+const POLICY_STORAGE_KEY = 'kms_versioned_training_v2';
+
+function loadPolicyState() {
+  const fallback = {
+    modules: [
+      {
+        id: 'pol-shift-safety',
+        title: 'Kitchen Shift Schedule & Floor Safety',
+        tag: 'SOP',
+        target: 'ALL',
+        version: 'v1.0',
+        body: 'Mon/Tue/Wed/Fri shifts run 8:30 AM–2:30 PM (lunch service 11:30 AM–12:30 PM); Thursday is prep, inventory & admin. Wash hands 20 seconds, wear gloves for ready-to-eat food, and call out "Behind," "Hot," or "Sharp."'
+      },
+      {
+        id: 'pol-temps-fifo-sink',
+        title: 'Temperatures, Cooling, Sink & Day-Dot FIFO',
+        tag: 'Food Safety',
+        target: 'ALL',
+        version: 'v1.0',
+        body: 'Danger zone is 41°F–135°F. Cold/salad bar ≤ 41°F, hot hold ≥ 135°F, poultry/reheat ≥ 165°F. Cool 135°F → 70°F in 2h and ≤ 41°F within 6h. 3-sink: scrape, wash, rinse, sanitize (test strip), air-dry. Label prep/opened items (≤ 7 days FIFO); never mix fresh into old pans.'
+      }
+    ],
+    // Map: userKey -> { [moduleId]: completedVersion }
+    acksByUser: {},
+    // Array of { userKey, userName, role, moduleId, moduleTitle, version, completedAt }
+    completionLogs: []
+  };
+  try {
+    const raw = localStorage.getItem(POLICY_STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    return {
+      modules: Array.isArray(parsed.modules) && parsed.modules.length ? parsed.modules : fallback.modules,
+      acksByUser: parsed.acksByUser && typeof parsed.acksByUser === 'object' ? parsed.acksByUser : {},
+      completionLogs: Array.isArray(parsed.completionLogs) ? parsed.completionLogs : []
+    };
+  } catch (_) {
+    return fallback;
+  }
+}
+
+function savePolicyState(st) {
+  localStorage.setItem(POLICY_STORAGE_KEY, JSON.stringify(st));
+}
+
+function getActiveSessionUser() {
+  try {
+    if (typeof state !== 'undefined' && state && state.isLocked) return null;
+    const u = (typeof state !== 'undefined' && state.currentUser) ? state.currentUser : null;
+    if (!u || !(u.id || u.username || u.name)) return null;
+    return {
+      key: String(u.id || u.username || u.name),
+      name: String(u.name || u.username || 'Kitchen User'),
+      role: String(u.role || 'STAFF').toUpperCase()
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
+function getUnacknowledgedModulesForActiveUser() {
+  const user = getActiveSessionUser();
+  if (!user) return [];
+  const data = loadPolicyState();
+  const userAcks = data.acksByUser[user.key] || {};
+  return data.modules.filter(m => {
+    const target = String(m.target || 'ALL').toUpperCase();
+    const matchesRole =
+      target === 'ALL' ||
+      target === user.role ||
+      (target === 'MANAGER' && (user.role === 'MANAGER' || user.role === 'ADMIN'));
+    if (!matchesRole) return false;
+    return userAcks[m.id] !== (m.version || 'v1.0');
+  });
+}
+
+function showVersionedPolicyPopup(forceShowAll = false) {
+  const user = getActiveSessionUser();
+  if (!user) return;
+  const data = loadPolicyState();
+  const list = forceShowAll ? data.modules : getUnacknowledgedModulesForActiveUser();
+  if (!list.length) return;
+  if (document.getElementById('kms-version-policy-modal')) return;
+
+  const modal = document.createElement('div');
+  modal.id = 'kms-version-policy-modal';
+  modal.className = 'fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4';
+  modal.innerHTML = `
+    <div class="bg-white text-slate-900 rounded-xl shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-5 space-y-4 border border-slate-200">
+      <div class="flex items-start justify-between gap-3 border-b pb-3">
+        <div>
+          <div class="text-xs font-extrabold uppercase tracking-wider text-[#b3122b]">Required Policy &amp; Training Acknowledgment</div>
+          <h2 class="text-lg font-extrabold text-[#1b365d]">Review &amp; Confirm Before Continuing (${list.length})</h2>
+        </div>
+        <button type="button" id="kms-close-policy-modal" class="px-2.5 py-1 rounded text-xs font-bold bg-slate-100 hover:bg-slate-200">Later</button>
+      </div>
+      <div class="space-y-3">
+        ${list.map(m => `
+          <div class="p-3 rounded-lg border border-slate-200 bg-slate-50 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-bold text-sm text-[#1b365d]">${m.title}</div>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-900">${m.tag || 'Policy'} · ${m.version || 'v1.0'}</span>
+            </div>
+            <p class="text-xs text-slate-700 leading-relaxed">${m.body}</p>
+            <label class="flex items-center gap-2 text-xs font-semibold pt-1 cursor-pointer">
+              <input type="checkbox" class="kms-policy-ack-check" data-mod-id="${m.id}" data-version="${m.version || 'v1.0'}" />
+              <span>I have read and agree to follow this update (${m.version || 'v1.0'})</span>
+            </label>
+          </div>
+        `).join('')}
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2 border-t">
+        <button type="button" id="kms-submit-policy-acks" class="px-4 py-2 rounded-lg text-xs font-bold bg-[#1b365d] text-white">
+          Log Completion &amp; Continue
+        </button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+
+  document.getElementById('kms-close-policy-modal')?.addEventListener('click', () => modal.remove());
+  document.getElementById('kms-submit-policy-acks')?.addEventListener('click', () => {
+    const checked = [...modal.querySelectorAll('.kms-policy-ack-check:checked')];
+    const selected = checked.length
+      ? checked.map(el => ({ id: el.getAttribute('data-mod-id'), version: el.getAttribute('data-version') || 'v1.0' }))
+      : list.map(m => ({ id: m.id, version: m.version || 'v1.0' }));
+
+    const cur = loadPolicyState();
+    cur.acksByUser[user.key] = cur.acksByUser[user.key] || {};
+    const nowIso = new Date().toISOString();
+
+    selected.forEach(item => {
+      cur.acksByUser[user.key][item.id] = item.version;
+      const mod = cur.modules.find(x => x.id === item.id);
+      cur.completionLogs.unshift({
+        userKey: user.key,
+        userName: user.name,
+        role: user.role,
+        moduleId: item.id,
+        moduleTitle: (mod && mod.title) || item.id,
+        version: item.version,
+        completedAt: nowIso
+      });
+      if (typeof logActivity === 'function') {
+        try {
+          logActivity('TRAINING_ACK', `${user.name} (${user.role}) acknowledged "${(mod && mod.title) || item.id}" [${item.version}]`);
+        } catch (_) {}
+      }
+    });
+
+    cur.completionLogs = cur.completionLogs.slice(0, 200);
+    savePolicyState(cur);
+    modal.remove();
+    renderPolicyCompletionLogUI();
+  });
+}
+
+function renderPolicyCompletionLogUI() {
+  const logEl = document.getElementById('kms-policy-completion-log');
+  if (!logEl) return;
+  const data = loadPolicyState();
+  if (!data.completionLogs.length) {
+    logEl.innerHTML = '<div class="opacity-65">No policy or training completions logged yet.</div>';
+    return;
+  }
+  logEl.innerHTML = data.completionLogs.slice(0, 25).map(entry => {
+    const dt = entry.completedAt ? new Date(entry.completedAt).toLocaleString() : '';
+    return `<div class="p-2 rounded border border-[var(--line)] flex flex-wrap items-center justify-between gap-2">
+      <span><strong>${entry.userName}</strong> (${entry.role}) completed <strong>${entry.moduleTitle}</strong> <span class="text-[11px] font-bold">[${entry.version}]</span></span>
+      <span class="text-[11px] opacity-70">${dt}</span>
+    </div>`;
+  }).join('');
+}
+
+function wirePolicyUpdateControls() {
+  const saveBtn = document.getElementById('btn-publish-policy-update');
+  const retrainBtn = document.getElementById('btn-force-retrain-version');
+  const previewBtn = document.getElementById('btn-review-pending-policies');
+  renderPolicyCompletionLogUI();
+
+  if (previewBtn && !previewBtn.dataset.wired) {
+    previewBtn.dataset.wired = '1';
+    previewBtn.addEventListener('click', () => showVersionedPolicyPopup(true));
+  }
+
+  if (saveBtn && !saveBtn.dataset.wired) {
+    saveBtn.dataset.wired = '1';
+    saveBtn.addEventListener('click', () => {
+      const title = (document.getElementById('tr-mod-title')?.value || '').trim();
+      const version = (document.getElementById('tr-mod-version')?.value || 'v1.1').trim();
+      const target = (document.getElementById('tr-mod-target')?.value || 'ALL').trim();
+      const tag = (document.getElementById('tr-mod-tag')?.value || 'Policy Update').trim();
+      const body = (document.getElementById('tr-mod-body')?.value || '').trim();
+      if (!title || !body) return;
+
+      const cur = loadPolicyState();
+      const existing = cur.modules.find(m => m.title.toLowerCase() === title.toLowerCase());
+      if (existing) {
+        existing.title = title;
+        existing.version = version;
+        existing.target = target;
+        existing.tag = tag;
+        existing.body = body;
+      } else {
+        cur.modules.push({
+          id: 'pol-' + Date.now(),
+          title,
+          version,
+          target,
+          tag,
+          body
+        });
+      }
+      savePolicyState(cur);
+      renderPolicyCompletionLogUI();
+      if (typeof showToast === 'function') {
+        try { showToast(`Saved "${title}" (${version}) — will prompt on next login until acknowledged.`); } catch (_) {}
+      }
+    });
+  }
+
+  if (retrainBtn && !retrainBtn.dataset.wired) {
+    retrainBtn.dataset.wired = '1';
+    retrainBtn.addEventListener('click', () => {
+      const cur = loadPolicyState();
+      cur.modules = cur.modules.map(m => {
+        const parts = String(m.version || 'v1.0').match(/^(.*?)(\d+)$/);
+        const nextVer = parts ? `${parts[1]}${Number(parts[2]) + 1}` : `${m.version || 'v1.0'}-retrain`;
+        return { ...m, version: nextVer };
+      });
+      savePolicyState(cur);
+      renderPolicyCompletionLogUI();
+      if (typeof showToast === 'function') {
+        try { showToast('Bumped module versions — users will be prompted to complete retraining on next login.'); } catch (_) {}
+      }
+    });
+  }
+}
+
+setInterval(() => {
+  wirePolicyUpdateControls();
+  if (getActiveSessionUser() && !document.getElementById('kms-version-policy-modal')) {
+    const pending = getUnacknowledgedModulesForActiveUser();
+    if (pending.length) {
+      showVersionedPolicyPopup(false);
+    }
+  }
+}, 800);
