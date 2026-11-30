@@ -313,6 +313,54 @@ export function renderPageGuideBanner(tabId) {
   if (state.dismissedGuides && state.dismissedGuides[tabId]) return '';
   return `
 
+    <div id="butler-simple-help" class="kms-card p-4 space-y-3 border-l-4 border-l-[#1b365d]">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm font-extrabold uppercase tracking-wider text-[#1b365d]">Quick Kitchen &amp; App Guide (Butler, PA)</h3>
+          <p class="text-xs opacity-75">Mon/Tue/Wed/Fri Shift 8:30 AM–2:30 PM · Lunch 11:30 AM–12:30 PM · Thu Prep, Inventory &amp; Admin</p>
+        </div>
+        <span class="text-[11px] font-bold px-2.5 py-1 rounded bg-slate-100 text-slate-800">Simple &amp; Accurate</span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+        <div class="p-3 rounded-lg border border-[var(--line)] space-y-1">
+          <div class="font-bold text-[#1b365d]">1. Daily Shift &amp; Floor Safety</div>
+          <p class="opacity-85">8:30 AM start &amp; handwash (20 sec); 11:30 AM–12:30 PM service; 1:45–2:30 PM clean &amp; wrap up. Call out <strong>"Behind," "Hot,"</strong> or <strong>"Sharp."</strong> Wear non-slip shoes, hair restraint, and gloves for ready-to-eat food.</p>
+          <label class="flex items-center gap-2 font-semibold pt-1 cursor-pointer">
+            <input type="checkbox" class="servsafe-drill-check" />
+            <span>Shift flow, handwashing &amp; callouts clear</span>
+          </label>
+        </div>
+
+        <div class="p-3 rounded-lg border border-[var(--line)] space-y-1">
+          <div class="font-bold text-[#1b365d]">2. Temps, Cooling, Sink &amp; Day-Dots</div>
+          <p class="opacity-85">Danger zone: <strong>41°F–135°F</strong>. Cold/salad bar <strong>≤ 41°F</strong>, hot hold <strong>≥ 135°F</strong>, poultry/reheat <strong>≥ 165°F</strong>. Cool 135°F → 70°F in 2h and ≤ 41°F in 6h. 3-sink: scrape, wash, rinse, sanitize (test strip), air-dry. Label prep/opened items (≤ 7 days FIFO); never mix fresh into old pans.</p>
+          <label class="flex items-center gap-2 font-semibold pt-1 cursor-pointer">
+            <input type="checkbox" class="servsafe-drill-check" />
+            <span>Temps, 2-stage cooling, 3-sink &amp; FIFO labels clear</span>
+          </label>
+        </div>
+
+        <div class="p-3 rounded-lg border border-[var(--line)] space-y-1">
+          <div class="font-bold text-[#1b365d]">3. Daily Stock, Waste &amp; Friday Count</div>
+          <p class="opacity-85">Log <strong>Store-Use</strong> pulls and <strong>Waste / Spoilage ("Crack")</strong> right away so stock stays accurate. Do a full physical count on <strong>Fridays</strong> to catch shelf differences, and finalize monthly orders by the <strong>3rd Friday</strong>.</p>
+          <label class="flex items-center gap-2 font-semibold pt-1 cursor-pointer">
+            <input type="checkbox" class="servsafe-drill-check" />
+            <span>Store-use, waste logs, Friday count &amp; 3rd-Friday order clear</span>
+          </label>
+        </div>
+
+        <div class="p-3 rounded-lg border border-[var(--line)] space-y-1">
+          <div class="font-bold text-[#1b365d]">4. Roles, PINs &amp; Tablet Lock</div>
+          <p class="opacity-85">Use your own PIN and lock the tablet when stepping away. <strong>Volunteers &amp; Staff</strong> handle daily prep, safety logs, prep pulls, and check-ins; <strong>Managers &amp; Admins</strong> approve orders, edit pars/users, and run reports.</p>
+          <label class="flex items-center gap-2 font-semibold pt-1 cursor-pointer">
+            <input type="checkbox" class="servsafe-drill-check" />
+            <span>PIN lock &amp; role permissions clear</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
     <div class="kms-card p-4 space-y-3 border-l-4 border-l-[#1b365d]">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
