@@ -6640,3 +6640,256 @@ document.addEventListener('click', (e) => {
     if (typeof showToast === 'function') showToast('Loaded all 74 Stockroom items. Click Review & Reconcile to apply to Living Stock.');
   }
 });
+
+// === BLIND_REVIEW_RECONCILE_MODAL ===
+(function wireBlindReviewReconcile() {
+  if (window.__blindReviewReconcileWired) return;
+  window.__blindReviewReconcileWired = true;
+
+  function normName(s) {
+    return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+
+  function buildReconcilePlan() {
+    const draft = state.blindDraft || {};
+    const activeItems = (state.items || []).filter(i => !i.discontinued);
+    const plan = [];
+
+    // Blank form rows across all zones
+    const byZone = draft.blankRowsByZone || {};
+    Object.entries(byZone).forEach(([zone, rows]) => {
+      if (!Array.isArray(rows)) return;
+      rows.forEach((r, idx) => {
+        if (!r || !String(r.name || '').trim()) return;
+        const rawQty = parseFloat(r.qty);
+        if (isNaN(rawQty)) return;
+        const rawName = String(r.name).trim();
+        const rawUnit = String(r.unit || '').trim();
+        const nKey = normName(rawName);
+
+        // Match existing inventory item (prefer exact name, then same-zone partial, then global partial)
+        let match = activeItems.find(i => normName(i.name) === nKey);
+        if (!match) {
+          match = activeItems.find(i => i.location === zone && (normName(i.name).includes(nKey) || nKey.includes(normName(i.name))));
+        }
+
+        const spec = typeof parsePackUnit === 'function' ? parsePackUnit(rawUnit) : { packQty: 1, baseUnit: rawUnit, container: '' };
+        let finalQty = rawQty;
+        let finalUnit = match ? (match.unit || rawUnit || 'each') : (rawUnit || 'each');
+        let note = '';
+
+        if (match && spec.packQty > 1) {
+          const targetU = String(match.unit || '').toLowerCase();
+          const tracksByContainer = spec.container && targetU.includes(spec.container.toLowerCase().replace(/s$/, ''));
+          const tracksByBase = spec.baseUnit && targetU.includes(spec.baseUnit.toLowerCase().replace(/s$/, ''));
+          if (!tracksByContainer && tracksByBase) {
+            finalQty = Math.round(rawQty * spec.packQty * 100) / 100;
+            note = `${rawQty} × ${rawUnit}`;
+          }
+        }
+
+        plan.push({
+          zone,
+          idx,
+          rawName,
+          rawUnit,
+          rawQty,
+          finalQty,
+          finalUnit,
+          note,
+          matchId: match ? match.id : null,
+          matchName: match ? match.name : null,
+          prevQty: match ? Number(match.on_hand || 0) : null
+        });
+      });
+    });
+
+    // Catalog counts fallback if blank form is empty
+    if (!plan.length && draft.counts) {
+      Object.entries(draft.counts).forEach(([id, val]) => {
+        if (val === '' || val === undefined || val === null) return;
+        const q = parseFloat(val);
+        if (isNaN(q)) return;
+        const item = activeItems.find(i => String(i.id) === String(id));
+        if (!item) return;
+        plan.push({
+          zone: item.location || 'Stockroom',
+          idx: -1,
+          rawName: item.name,
+          rawUnit: item.unit || 'each',
+          rawQty: q,
+          finalQty: q,
+          finalUnit: item.unit || 'each',
+          note: '',
+          matchId: item.id,
+          matchName: item.name,
+          prevQty: Number(item.on_hand || 0)
+        });
+      });
+    }
+
+    return plan;
+  }
+
+  function openBlindReconcileModal() {
+    const existing = document.getElementById('kms-blind-reconcile-modal');
+    if (existing) existing.remove();
+
+    const plan = buildReconcilePlan();
+    if (!plan.length) {
+      if (typeof showToast === 'function') showToast('Enter at least one counted item before reconciling.', 'warn');
+      return;
+    }
+
+    const matchedCount = plan.filter(p => p.matchId).length;
+    const newCount = plan.length - matchedCount;
+
+    const modal = document.createElement('div');
+    modal.id = 'kms-blind-reconcile-modal';
+    modal.className = 'fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 sm:p-4';
+    modal.innerHTML = `
+      <div class="bg-white text-slate-900 rounded-xl shadow-2xl max-w-4xl w-full max-h-[88vh] flex flex-col border border-slate-200 overflow-hidden">
+        <div class="px-5 py-3.5 bg-[#1b365d] text-white flex items-center justify-between gap-3">
+          <div>
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-300">Physical Inventory Reconciliation</div>
+            <h2 class="text-base font-black">Review &amp; Apply ${plan.length} Counted Line${plan.length === 1 ? '' : 's'} to Living Stock</h2>
+          </div>
+          <button type="button" id="kms-reconcile-close" class="px-2.5 py-1 rounded text-xs font-bold bg-white/15 hover:bg-white/25 text-white">Close</button>
+        </div>
+
+        <div class="px-5 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap gap-2">
+            <span class="px-2.5 py-1 rounded font-bold bg-emerald-100 text-emerald-900">Update Existing: ${matchedCount}</span>
+            <span class="px-2.5 py-1 rounded font-bold bg-blue-100 text-blue-900">New Items: ${newCount}</span>
+          </div>
+          <label class="flex items-center gap-2 font-semibold cursor-pointer">
+            <input type="checkbox" id="kms-reconcile-create-new" checked />
+            <span>Add unmatched lines as new Living Stock items</span>
+          </label>
+        </div>
+
+        <div class="overflow-y-auto flex-1 px-5 py-3">
+          <table class="w-full text-xs border-collapse">
+            <thead class="sticky top-0 bg-white border-b-2 border-slate-300 text-left text-[11px] uppercase text-slate-600">
+              <tr>
+                <th class="py-2 pr-2">#</th>
+                <th class="py-2 pr-2">Item</th>
+                <th class="py-2 pr-2">Zone</th>
+                <th class="py-2 pr-2">Action</th>
+                <th class="py-2 pr-2 text-right">Current</th>
+                <th class="py-2 text-right">New Count</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${plan.map((p, i) => {
+                const diff = p.matchId !== null ? Math.round((p.finalQty - p.prevQty) * 100) / 100 : null;
+                const diffBadge = diff === null
+                  ? '<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-900 font-bold">NEW</span>'
+                  : (diff === 0
+                    ? '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold">MATCH</span>'
+                    : `<span class="px-1.5 py-0.5 rounded ${diff > 0 ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900'} font-bold">${diff > 0 ? '+' : ''}${diff}</span>`);
+                return `
+                  <tr class="border-b border-slate-200">
+                    <td class="py-1.5 pr-2 text-slate-500">${i + 1}</td>
+                    <td class="py-1.5 pr-2">
+                      <div class="font-bold text-slate-900">${esc(p.rawName)}</div>
+                      ${p.matchName && normName(p.matchName) !== normName(p.rawName) ? `<div class="text-[11px] text-slate-500">Matches: ${esc(p.matchName)}</div>` : ''}
+                      ${p.note ? `<div class="text-[11px] text-emerald-700 font-semibold">${esc(p.note)}</div>` : ''}
+                    </td>
+                    <td class="py-1.5 pr-2 text-slate-600">${esc(p.zone)}</td>
+                    <td class="py-1.5 pr-2">${diffBadge}</td>
+                    <td class="py-1.5 pr-2 text-right text-slate-600">${p.prevQty !== null ? p.prevQty : '—'}</td>
+                    <td class="py-1.5 text-right font-extrabold text-[#1b365d]">${p.finalQty} <span class="font-normal text-slate-600">${esc(p.finalUnit)}</span></td>
+                  </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+          <button type="button" id="kms-reconcile-cancel" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-slate-200 hover:bg-slate-300 text-slate-800">Cancel</button>
+          <button type="button" id="kms-reconcile-apply" class="px-4 py-2 rounded-lg text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow">
+            Apply ${plan.length} Count${plan.length === 1 ? '' : 's'} to Living Stock
+          </button>
+        </div>
+      </div>`;
+
+    document.body.appendChild(modal);
+
+    const closeIt = () => modal.remove();
+    modal.querySelector('#kms-reconcile-close')?.addEventListener('click', closeIt);
+    modal.querySelector('#kms-reconcile-cancel')?.addEventListener('click', closeIt);
+
+    modal.querySelector('#kms-reconcile-apply')?.addEventListener('click', () => {
+      const createNew = Boolean(modal.querySelector('#kms-reconcile-create-new')?.checked);
+      const user = (typeof getActiveUser === 'function' ? getActiveUser() : null) || { name: 'Admin' };
+      const today = typeof localDateStr === 'function' ? localDateStr() : new Date().toISOString().slice(0, 10);
+      let updated = 0;
+      let created = 0;
+      const auditRows = [];
+
+      plan.forEach(p => {
+        if (p.matchId) {
+          const item = (state.items || []).find(i => i.id === p.matchId);
+          if (item) {
+            const before = Number(item.on_hand || 0);
+            item.on_hand = p.finalQty;
+            updated++;
+            auditRows.push({ item_id: item.id, name: item.name, zone: p.zone, expected: before, counted: p.finalQty, unit: item.unit });
+          }
+        } else if (createNew) {
+          const newId = typeof uid === 'function' ? uid('itm') : ('itm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
+          const skuNum = 300 + (state.items ? state.items.length : 0);
+          const newItem = {
+            id: newId,
+            sku: 'STK-' + skuNum,
+            name: p.rawName,
+            location: p.zone || 'Stockroom',
+            unit: p.rawUnit || 'each',
+            on_hand: p.rawQty,
+            par: Math.max(1, p.rawQty),
+            order_freq: 'M',
+            unit_price: 0,
+            discontinued: false
+          };
+          state.items = state.items || [];
+          state.items.push(newItem);
+          created++;
+          auditRows.push({ item_id: newId, name: newItem.name, zone: newItem.location, expected: 0, counted: newItem.on_hand, unit: newItem.unit });
+        }
+      });
+
+      state.blindAudits = state.blindAudits || [];
+      state.blindAudits.unshift({
+        id: typeof uid === 'function' ? uid('aud') : ('aud_' + Date.now()),
+        audit_date: today,
+        auditor: user.name || 'Admin',
+        zone: state.blindDraft?.zone || 'Stockroom',
+        rows: auditRows
+      });
+
+      // Clear reconciled blank rows & catalog counts
+      if (state.blindDraft) {
+        state.blindDraft.blankRowsByZone = {};
+        state.blindDraft.counts = {};
+        state.blindDraft.revealed = false;
+      }
+
+      if (typeof logActivity === 'function') {
+        try { logActivity('BLIND AUDIT', `Reconciled ${updated} existing and added ${created} new item(s) in ${state.blindDraft?.zone || 'Stockroom'}`); } catch (_) {}
+      }
+      if (typeof saveState === 'function') saveState();
+      closeIt();
+      if (typeof render === 'function') render();
+      if (typeof showToast === 'function') showToast(`Reconciled! Updated ${updated} item(s) and added ${created} new item(s) to Living Stock.`);
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target?.closest?.('#btn-review-blind, #btn-review-blind, #btn-blind-review');
+    if (!btn) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    openBlindReconcileModal();
+  }, true);
+})();
