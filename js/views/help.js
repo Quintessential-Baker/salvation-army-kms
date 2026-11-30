@@ -313,98 +313,33 @@ export function renderPageGuideBanner(tabId) {
   if (state.dismissedGuides && state.dismissedGuides[tabId]) return '';
   return `
 
-    <div id="butler-simple-help" class="kms-card p-4 space-y-3 border-l-4 border-l-[#1b365d]">
+    <div id="kms-training-center" class="kms-card p-4 space-y-4 border-l-4 border-l-[#1b365d]">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 class="text-sm font-extrabold uppercase tracking-wider text-[#1b365d]">Quick Kitchen &amp; App Guide (Butler, PA)</h3>
-          <p class="text-xs opacity-75">Mon/Tue/Wed/Fri Shift 8:30 AM–2:30 PM · Lunch 11:30 AM–12:30 PM · Thu Prep, Inventory &amp; Admin</p>
+          <h3 class="text-sm font-extrabold uppercase tracking-wider text-[#1b365d]">Kitchen Training &amp; Retraining Modules</h3>
+          <p class="text-xs opacity-75">Complete assigned onboarding or retraining modules. Managers &amp; Admins can add, update, or trigger retraining anytime.</p>
         </div>
-        <span class="text-[11px] font-bold px-2.5 py-1 rounded bg-slate-100 text-slate-800">Simple &amp; Accurate</span>
+        <button type="button" id="btn-open-training-modal" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1b365d] text-white">
+          Open Training Popup
+        </button>
       </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
-        <div class="p-3 rounded-lg border border-[var(--line)] space-y-1">
-          <div class="font-bold text-[#1b365d]">1. Daily Shift &amp; Floor Safety</div>
-          <p class="opacity-85">8:30 AM start &amp; handwash (20 sec); 11:30 AM–12:30 PM service; 1:45–2:30 PM clean &amp; wrap up. Call out <strong>"Behind," "Hot,"</strong> or <strong>"Sharp."</strong> Wear non-slip shoes, hair restraint, and gloves for ready-to-eat food.</p>
-          <label class="flex items-center gap-2 font-semibold pt-1 cursor-pointer">
-            <input type="checkbox" class="servsafe-drill-check" />
-            <span>Shift flow, handwashing &amp; callouts clear</span>
-          </label>
+      <div id="kms-training-modules-list" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs"></div>
+      <div id="kms-training-admin-box" class="p-3 rounded-lg border border-[var(--line)] bg-slate-50/60 space-y-2.5 hidden">
+        <div class="text-xs font-extrabold uppercase tracking-wider text-[#1b365d]">Add / Update Module or Assign Retraining</div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
+          <input id="tr-mod-title" type="text" placeholder="Module Title (e.g., Cold Storage & FIFO)" class="px-2.5 py-1.5 rounded border border-[var(--line)] bg-white" />
+          <input id="tr-mod-tag" type="text" placeholder="Tag / Cadence (e.g., Onboarding / Retraining)" class="px-2.5 py-1.5 rounded border border-[var(--line)] bg-white" />
+          <select id="tr-mod-target" class="px-2.5 py-1.5 rounded border border-[var(--line)] bg-white">
+            <option value="ALL">All Users (First Login / Retrain)</option>
+            <option value="VOLUNTEER">Volunteers</option>
+            <option value="STAFF">Staff</option>
+            <option value="MANAGER">Managers &amp; Admins</option>
+          </select>
         </div>
-
-        <div class="p-3 rounded-lg border border-[var(--line)] space-y-1">
-          <div class="font-bold text-[#1b365d]">2. Temps, Cooling, Sink &amp; Day-Dots</div>
-          <p class="opacity-85">Danger zone: <strong>41°F–135°F</strong>. Cold/salad bar <strong>≤ 41°F</strong>, hot hold <strong>≥ 135°F</strong>, poultry/reheat <strong>≥ 165°F</strong>. Cool 135°F → 70°F in 2h and ≤ 41°F in 6h. 3-sink: scrape, wash, rinse, sanitize (test strip), air-dry. Label prep/opened items (≤ 7 days FIFO); never mix fresh into old pans.</p>
-          <label class="flex items-center gap-2 font-semibold pt-1 cursor-pointer">
-            <input type="checkbox" class="servsafe-drill-check" />
-            <span>Temps, 2-stage cooling, 3-sink &amp; FIFO labels clear</span>
-          </label>
-        </div>
-
-        <div class="p-3 rounded-lg border border-[var(--line)] space-y-1">
-          <div class="font-bold text-[#1b365d]">3. Daily Stock, Waste &amp; Friday Count</div>
-          <p class="opacity-85">Log <strong>Store-Use</strong> pulls and <strong>Waste / Spoilage ("Crack")</strong> right away so stock stays accurate. Do a full physical count on <strong>Fridays</strong> to catch shelf differences, and finalize monthly orders by the <strong>3rd Friday</strong>.</p>
-          <label class="flex items-center gap-2 font-semibold pt-1 cursor-pointer">
-            <input type="checkbox" class="servsafe-drill-check" />
-            <span>Store-use, waste logs, Friday count &amp; 3rd-Friday order clear</span>
-          </label>
-        </div>
-
-        <div class="p-3 rounded-lg border border-[var(--line)] space-y-1">
-          <div class="font-bold text-[#1b365d]">4. Roles, PINs &amp; Tablet Lock</div>
-          <p class="opacity-85">Use your own PIN and lock the tablet when stepping away. <strong>Volunteers &amp; Staff</strong> handle daily prep, safety logs, prep pulls, and check-ins; <strong>Managers &amp; Admins</strong> approve orders, edit pars/users, and run reports.</p>
-          <label class="flex items-center gap-2 font-semibold pt-1 cursor-pointer">
-            <input type="checkbox" class="servsafe-drill-check" />
-            <span>PIN lock &amp; role permissions clear</span>
-          </label>
-        </div>
-      </div>
-    </div>
-
-    <div class="kms-card p-4 space-y-3 border-l-4 border-l-[#1b365d]">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 class="text-sm font-extrabold uppercase tracking-wider text-[#1b365d]">Butler, PA Kitchen SOP &amp; Training Guide</h3>
-          <p class="text-xs opacity-75">Mon/Tue/Wed/Fri Lunch Service (11:30 AM–12:30 PM) · Shift 8:30 AM–2:30 PM · Thu Prep, Inventory &amp; Admin</p>
-        </div>
-        <span class="text-[11px] font-bold px-2.5 py-1 rounded bg-slate-100 text-slate-800">ServSafe &amp; KMS Guide</span>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
-        <div class="p-3 rounded-lg border border-[var(--line)] space-y-1.5">
-          <div class="font-bold text-[#1b365d]">Daily Shift Flow &amp; Callouts</div>
-          <p class="opacity-85">8:30 AM open, handwash &amp; prep; 10:30–10:45 AM break; 11:30 AM–12:30 PM lunch service; 12:30 PM breakdown &amp; dishwash; 1:30–1:45 PM break; 1:45–2:30 PM sanitation, logs &amp; wrap-up. Always call out <strong>"Behind," "Hot,"</strong> or <strong>"Sharp."</strong></p>
-          <label class="flex items-center gap-2 font-semibold pt-1 cursor-pointer">
-            <input type="checkbox" class="servsafe-drill-check" />
-            <span>Reviewed shift schedule, breaks &amp; verbal safety callouts</span>
-          </label>
-        </div>
-
-        <div class="p-3 rounded-lg border border-[var(--line)] space-y-1.5">
-          <div class="font-bold text-[#1b365d]">Temperatures, Cooling &amp; Gloves</div>
-          <p class="opacity-85">Danger zone is <strong>41°F–135°F</strong>. Cold hold <strong>≤ 41°F</strong>, hot hold <strong>≥ 135°F</strong>, poultry/reheat <strong>≥ 165°F</strong>. Cool hot food 135°F → 70°F in 2 hrs and ≤ 41°F within 6 hrs total. Wash hands for <strong>20 seconds</strong> and wear gloves for ready-to-eat foods; never mix fresh food into old pans.</p>
-          <label class="flex items-center gap-2 font-semibold pt-1 cursor-pointer">
-            <input type="checkbox" class="servsafe-drill-check" />
-            <span>Verified temp limits, 2-stage cooling &amp; glove/pan rules</span>
-          </label>
-        </div>
-
-        <div class="p-3 rounded-lg border border-[var(--line)] space-y-1.5">
-          <div class="font-bold text-[#1b365d]">3-Compartment Sink &amp; Day-Dot Labels</div>
-          <p class="opacity-85">Sink steps: <strong>1) Scrape/pre-rinse → 2) Wash (≥ 110°F) → 3) Rinse → 4) Sanitize (test strip) → 5) Air-dry</strong> (never towel-dry). Use <strong>FIFO</strong> rotation and label every opened/prepped container with item name, date, and use-by date (≤ 7 days refrigerated).</p>
-          <label class="flex items-center gap-2 font-semibold pt-1 cursor-pointer">
-            <input type="checkbox" class="servsafe-drill-check" />
-            <span>Verified 3-sink sequence, test strips &amp; Day-Dot FIFO labels</span>
-          </label>
-        </div>
-
-        <div class="p-3 rounded-lg border border-[var(--line)] space-y-1.5">
-          <div class="font-bold text-[#1b365d]">How to Use the KMS App Safely</div>
-          <p class="opacity-85">Sign in with your PIN and lock the screen when stepping away. Log <strong>Store-Use</strong> and <strong>Waste / Spoilage</strong> right away, check in deliveries under <strong>PO Check-In &amp; Donations</strong>, and run Friday blind counts under <strong>Records</strong>. Monthly orders finalize by the <strong>3rd Friday</strong>.</p>
-          <label class="flex items-center gap-2 font-semibold pt-1 cursor-pointer">
-            <input type="checkbox" class="servsafe-drill-check" />
-            <span>Understood PIN lock, daily stock logs, Friday counts &amp; 3rd-Friday order cycle</span>
-          </label>
+        <textarea id="tr-mod-body" rows="2" placeholder="Clear step-by-step training instructions..." class="w-full px-2.5 py-1.5 rounded border border-[var(--line)] bg-white text-xs"></textarea>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" id="btn-save-training-module" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1b365d] text-white">Save Module</button>
+          <button type="button" id="btn-trigger-retraining" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#b3122b] text-white">Trigger Retraining Popup Now</button>
         </div>
       </div>
     </div>

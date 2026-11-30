@@ -4974,3 +4974,275 @@ document.addEventListener('click', (e) => {
     showToast(`Loaded December 1–18 Menu Plan (${n} dates)!`);
   }
 });
+
+
+const DEFAULT_TRAINING_MODULES = [
+  {
+    id: 'mod-shift-safety',
+    title: '1. Butler Shift Flow & Floor Safety',
+    tag: 'Onboarding',
+    target: 'ALL',
+    body: 'Mon/Tue/Wed/Fri shift is 8:30 AM–2:30 PM (lunch service 11:30 AM–12:30 PM); Thursday is prep, inventory & admin. Call out "Behind," "Hot," or "Sharp," wear non-slip shoes & hair restraints, and wash hands for 20 seconds.'
+  },
+  {
+    id: 'mod-temps-cooling-fifo',
+    title: '2. Temps, 2-Stage Cooling, 3-Sink & FIFO Labels',
+    tag: 'Food Safety',
+    target: 'ALL',
+    body: 'Danger zone is 41°F–135°F. Cold/salad bar ≤ 41°F, hot hold ≥ 135°F, poultry/reheat ≥ 165°F. Cool 135°F → 70°F in 2h and ≤ 41°F within 6h. 3-sink: scrape, wash, rinse, sanitize (test strip), air-dry. Label prep/opened items (≤ 7 days FIFO); never mix fresh into old pans.'
+  },
+  {
+    id: 'mod-kms-logs-orders',
+    title: '3. Daily Stock Logs, Friday Count & Orders',
+    tag: 'KMS Workflow',
+    target: 'ALL',
+    body: 'Log Store-Use and Waste/Spoilage ("Crack") promptly, lock the tablet when stepping away, complete physical counts on Fridays, and finalize monthly orders by the 3rd Friday.'
+  }
+];
+
+function getTrainingStore() {
+  const raw = localStorage.getItem('kms_training_v1');
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      return {
+        modules: Array.isArray(parsed.modules) && parsed.modules.length ? parsed.modules : DEFAULT_TRAINING_MODULES,
+        completedByUser: parsed.completedByUser || {},
+        retrainQueueByUser: parsed.retrainQueueByUser || {}
+      };
+    } catch (_) {}
+  }
+  return { modules: DEFAULT_TRAINING_MODULES.slice(), completedByUser: {}, retrainQueueByUser: {} };
+}
+
+function saveTrainingStore(store) {
+  localStorage.setItem('kms_training_v1', JSON.stringify(store));
+}
+
+function getCurrentUserKey() {
+  try {
+    const u = (typeof state !== 'undefined' && state.currentUser) ? state.currentUser : null;
+    return String((u && (u.id || u.username || u.name)) || 'default-user');
+  } catch (_) {
+    return 'default-user';
+  }
+}
+
+function getCurrentUserRole() {
+  try {
+    const u = (typeof state !== 'undefined' && state.currentUser) ? state.currentUser : null;
+    return String((u && u.role) || 'STAFF').toUpperCase();
+  } catch (_) {
+    return 'STAFF';
+  }
+}
+
+function getPendingModulesForUser() {
+  const store = getTrainingStore();
+  const userKey = getCurrentUserKey();
+  const role = getCurrentUserRole();
+  const done = new Set(store.completedByUser[userKey] || []);
+  const retrain = new Set(store.retrainQueueByUser[userKey] || []);
+  return store.modules.filter(m => {
+    const applies = !m.target || m.target === 'ALL' || m.target === role || (m.target === 'MANAGER' && (role === 'MANAGER' || role === 'ADMIN'));
+    if (!applies) return false;
+    return retrain.has(m.id) || !done.has(m.id);
+  });
+}
+
+function renderTrainingPopup(forceAll = false) {
+  const existing = document.getElementById('kms-training-popup-modal');
+  if (existing) existing.remove();
+  const store = getTrainingStore();
+  const pending = forceAll ? store.modules : getPendingModulesForUser();
+  if (!pending.length) return;
+
+  const userKey = getCurrentUserKey();
+  const modal = document.createElement('div');
+  modal.id = 'kms-training-popup-modal';
+  modal.className = 'fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4';
+  modal.innerHTML = `
+    <div class="bg-white text-slate-900 rounded-xl shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-5 space-y-4 border border-slate-200">
+      <div class="flex items-start justify-between gap-3 border-b pb-3">
+        <div>
+          <div class="text-xs font-extrabold uppercase tracking-wider text-[#b3122b]">Kitchen Training &amp; Retraining</div>
+          <h2 class="text-lg font-extrabold text-[#1b365d]">Complete Before Continuing (${pending.length} Module${pending.length === 1 ? '' : 's'})</h2>
+        </div>
+        <button type="button" id="kms-close-training-popup" class="px-2.5 py-1 rounded text-xs font-bold bg-slate-100 hover:bg-slate-200">Close</button>
+      </div>
+      <div class="space-y-3">
+        ${pending.map(m => `
+          <div class="p-3 rounded-lg border border-slate-200 bg-slate-50 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-bold text-sm text-[#1b365d]">${m.title}</div>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-900">${m.tag || 'Training'}</span>
+            </div>
+            <p class="text-xs text-slate-700 leading-relaxed">${m.body}</p>
+            <label class="flex items-center gap-2 text-xs font-semibold pt-1 cursor-pointer">
+              <input type="checkbox" class="kms-popup-mod-check" data-mod-id="${m.id}" />
+              <span>I have read and understand this module</span>
+            </label>
+          </div>
+        `).join('')}
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2 border-t">
+        <button type="button" id="kms-complete-training-popup" class="px-4 py-2 rounded-lg text-xs font-bold bg-[#1b365d] text-white">
+          Mark Completed &amp; Continue
+        </button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+
+  document.getElementById('kms-close-training-popup')?.addEventListener('click', () => modal.remove());
+  document.getElementById('kms-complete-training-popup')?.addEventListener('click', () => {
+    const checkedIds = [...modal.querySelectorAll('.kms-popup-mod-check:checked')].map(el => el.getAttribute('data-mod-id'));
+    const targets = checkedIds.length ? checkedIds : pending.map(m => m.id);
+    const cur = getTrainingStore();
+    const prevDone = new Set(cur.completedByUser[userKey] || []);
+    const prevRetrain = new Set(cur.retrainQueueByUser[userKey] || []);
+    targets.forEach(id => {
+      prevDone.add(id);
+      prevRetrain.delete(id);
+    });
+    cur.completedByUser[userKey] = [...prevDone];
+    cur.retrainQueueByUser[userKey] = [...prevRetrain];
+    saveTrainingStore(cur);
+    modal.remove();
+    hydrateTrainingCenterUI();
+  });
+}
+
+function hydrateTrainingCenterUI() {
+  const listEl = document.getElementById('kms-training-modules-list');
+  const adminBox = document.getElementById('kms-training-admin-box');
+  if (!listEl) return;
+  const store = getTrainingStore();
+  const userKey = getCurrentUserKey();
+  const role = getCurrentUserRole();
+  const done = new Set(store.completedByUser[userKey] || []);
+  const retrain = new Set(store.retrainQueueByUser[userKey] || []);
+
+  listEl.innerHTML = store.modules.map(m => {
+    const needsRetrain = retrain.has(m.id);
+    const isDone = done.has(m.id) && !needsRetrain;
+    return `
+      <div class="p-3 rounded-lg border border-[var(--line)] space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="font-bold text-[#1b365d]">${m.title}</div>
+          <span class="text-[11px] font-bold px-2 py-0.5 rounded ${needsRetrain ? 'bg-red-100 text-red-800' : (isDone ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800')}">
+            ${needsRetrain ? 'Retraining Needed' : (isDone ? 'Completed' : (m.tag || 'Training'))}
+          </span>
+        </div>
+        <p class="opacity-85 leading-relaxed">${m.body}</p>
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          <button type="button" class="kms-mark-mod-done px-2.5 py-1 rounded text-[11px] font-bold bg-slate-100 hover:bg-slate-200" data-mod-id="${m.id}">
+            ${isDone ? 'Review / Retake' : 'Mark Complete'}
+          </button>
+          ${(role === 'MANAGER' || role === 'ADMIN') ? `
+            <button type="button" class="kms-edit-mod px-2.5 py-1 rounded text-[11px] font-bold bg-blue-50 text-blue-900 hover:bg-blue-100" data-mod-id="${m.id}">Edit</button>
+            <button type="button" class="kms-retrain-mod px-2.5 py-1 rounded text-[11px] font-bold bg-red-50 text-red-800 hover:bg-red-100" data-mod-id="${m.id}">Retrain</button>
+          ` : ''}
+        </div>
+      </div>`;
+  }).join('');
+
+  if (adminBox) {
+    adminBox.classList.toggle('hidden', !(role === 'MANAGER' || role === 'ADMIN'));
+  }
+
+  document.getElementById('btn-open-training-modal')?.addEventListener('click', () => renderTrainingPopup(true), { once: true });
+
+  listEl.querySelectorAll('.kms-mark-mod-done').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-mod-id');
+      const cur = getTrainingStore();
+      const d = new Set(cur.completedByUser[userKey] || []);
+      const r = new Set(cur.retrainQueueByUser[userKey] || []);
+      if (r.has(id)) {
+        r.delete(id);
+        d.add(id);
+      } else if (d.has(id)) {
+        d.delete(id);
+      } else {
+        d.add(id);
+      }
+      cur.completedByUser[userKey] = [...d];
+      cur.retrainQueueByUser[userKey] = [...r];
+      saveTrainingStore(cur);
+      hydrateTrainingCenterUI();
+    });
+  });
+
+  listEl.querySelectorAll('.kms-edit-mod').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-mod-id');
+      const found = getTrainingStore().modules.find(x => x.id === id);
+      if (!found) return;
+      const tEl = document.getElementById('tr-mod-title');
+      const gEl = document.getElementById('tr-mod-tag');
+      const bEl = document.getElementById('tr-mod-body');
+      const sEl = document.getElementById('tr-mod-target');
+      if (tEl) tEl.value = found.title;
+      if (gEl) gEl.value = found.tag || '';
+      if (bEl) bEl.value = found.body || '';
+      if (sEl) sEl.value = found.target || 'ALL';
+      if (tEl) tEl.dataset.editingId = found.id;
+    });
+  });
+
+  listEl.querySelectorAll('.kms-retrain-mod').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-mod-id');
+      const cur = getTrainingStore();
+      const queue = cur.retrainQueueByUser[userKey] || [];
+      if (!queue.includes(id)) queue.push(id);
+      cur.retrainQueueByUser[userKey] = queue;
+      saveTrainingStore(cur);
+      renderTrainingPopup(false);
+      hydrateTrainingCenterUI();
+    });
+  });
+
+  document.getElementById('btn-save-training-module')?.addEventListener('click', () => {
+    const tEl = document.getElementById('tr-mod-title');
+    const gEl = document.getElementById('tr-mod-tag');
+    const bEl = document.getElementById('tr-mod-body');
+    const sEl = document.getElementById('tr-mod-target');
+    const title = (tEl?.value || '').trim();
+    const body = (bEl?.value || '').trim();
+    if (!title || !body) return;
+    const cur = getTrainingStore();
+    const editId = tEl?.dataset?.editingId;
+    if (editId) {
+      cur.modules = cur.modules.map(m => m.id === editId ? { ...m, title, tag: (gEl?.value || 'Updated').trim(), body, target: sEl?.value || 'ALL' } : m);
+      delete tEl.dataset.editingId;
+    } else {
+      cur.modules.push({
+        id: 'mod-' + Date.now(),
+        title,
+        tag: (gEl?.value || 'New Module').trim(),
+        body,
+        target: sEl?.value || 'ALL'
+      });
+    }
+    saveTrainingStore(cur);
+    if (tEl) tEl.value = '';
+    if (gEl) gEl.value = '';
+    if (bEl) bEl.value = '';
+    hydrateTrainingCenterUI();
+  }, { once: true });
+
+  document.getElementById('btn-trigger-retraining')?.addEventListener('click', () => {
+    const cur = getTrainingStore();
+    cur.retrainQueueByUser[userKey] = cur.modules.map(m => m.id);
+    saveTrainingStore(cur);
+    renderTrainingPopup(false);
+  }, { once: true });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  setTimeout(() => {
+    hydrateTrainingCenterUI();
+    renderTrainingPopup(false);
+  }, 250);
+});
