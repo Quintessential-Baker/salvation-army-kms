@@ -267,6 +267,7 @@ function loadInitialState() {
       if (parsed && Array.isArray(parsed.items)) {
         const merged = Object.assign(getDefaultState(), parsed);
         merged.items = merged.items.map(normalizeInventoryItem);
+        setTimeout(() => { try { sanitizeLoadedState(); } catch (_) {} }, 0);
         if (Array.isArray(merged.recipes)) merged.recipes = merged.recipes.map(normalizeRecipe);
         return merged;
       }
@@ -1068,6 +1069,7 @@ export async function refreshFromCloud() {
       ]);
       state.items = invData.map(normalizeInventoryItem);
       if (recR.data && recR.data.length) state.recipes = recR.data.map(normalizeRecipe);
+      sanitizeLoadedState();
       if (mpR.data && mpR.data.length) state.menuPlan = mpR.data;
       if (poR.data) {
         const svDeleted = (setR && setR.data && setR.data[0] && setR.data[0].value && Array.isArray(setR.data[0].value.deletedPoIds)) ? setR.data[0].value.deletedPoIds : [];
@@ -1599,4 +1601,59 @@ export function loadDecember2026Menu(forceOverwrite = true) {
   });
   saveState();
   return added;
+}
+
+
+export function sanitizeLoadedState() {
+  // A. Deduplicate menuPlan by service_date (prefer explicit mp-dec-* / SERVED / non-generic entries)
+  if (Array.isArray(state.menuPlan)) {
+    const byDate = new Map();
+    state.menuPlan.forEach(mp => {
+      if (!mp || !mp.service_date) return;
+      const existing = byDate.get(mp.service_date);
+      if (!existing) {
+        byDate.set(mp.service_date, mp);
+        return;
+      }
+      const score = (m) =>
+        (String(m.id || '').startsWith('mp-dec-') ? 10 : 0) +
+        (m.status === 'SERVED' || m.status === 'CLOSED' ? 8 : 0) +
+        (m.custom_title && m.custom_title !== 'Community Meal' ? 4 : 0) +
+        (m.recipe_id ? 2 : 0);
+      if (score(mp) >= score(existing)) byDate.set(mp.service_date, mp);
+    });
+    state.menuPlan = Array.from(byDate.values()).sort((a, b) => a.service_date.localeCompare(b.service_date));
+  }
+
+  // B. Hydrate missing unit_price on inventory items from VENDOR_CATALOG so valuations & waste costs calculate accurately
+  if (Array.isArray(state.items) && typeof getCatalogMetaForItem === 'function') {
+    state.items.forEach(it => {
+      if (it.unit_price === null || it.unit_price === undefined || Number(it.unit_price) <= 0) {
+        const meta = getCatalogMetaForItem(it);
+        if (meta && Number(meta.casePrice) > 0) {
+          const pack = Math.max(1, Number(meta.packQty) || 1);
+          it.unit_price = Math.round((Number(meta.casePrice) / pack) * 100) / 100;
+        }
+      }
+    });
+  }
+
+  // C. Clean up scraped Food Network footer text & broken links on rec-mwrarwcy-0gf0 if present
+  if (Array.isArray(state.recipes)) {
+    const badScraped = state.recipes.find(r => r.id === 'rec-mwrarwcy-0gf0' && Number(r.base_servings) === 4);
+    if (badScraped) {
+      badScraped.base_servings = 75;
+      badScraped.steps = [
+        'Thaw turkeys in Walk-in cooler 48 hours prior; roast at 325°F until internal temperature reaches >=165°F.',
+        'Prepare stuffing and pan gravy; simmer gravy to >=165°F.',
+        'Slice turkey breast and hold on steam table >=135°F; serve with stuffing, gravy, green beans, and cranberry sauce.'
+      ];
+      badScraped.ingredients = [
+        { name: 'Turkeys', qty: 38, unit: 'lbs', inv_id: 'item-49', stock_per_unit: 20, per100: 2.533 },
+        { name: 'Chicken gravy', qty: 16, unit: 'cups', inv_id: 'item-36', stock_per_unit: 4, per100: 5.333 },
+        { name: 'Green beans', qty: 18, unit: 'cups', inv_id: 'item-18', stock_per_unit: 12, per100: 2 },
+        { name: 'Cranberry sauce', qty: 8, unit: 'cups', inv_id: 'item-39', stock_per_unit: 4, per100: 2.667 }
+      ];
+    }
+  }
 }
