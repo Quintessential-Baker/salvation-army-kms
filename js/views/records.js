@@ -53,9 +53,7 @@ export function renderRecords(main) {
           </div>
           <div class="flex flex-wrap items-center gap-1.5 no-print"><button type="button" id="btn-print-blind-sheet" class="px-3.5 py-1.5 rounded-lg bg-white text-[#1b365d] text-xs font-extrabold shadow hover:bg-slate-100">Print Blank 25-Line Sheet (${esc(selZone === 'ALL' ? 'All Sections' : selZone)})</button>
        ${totalEntered ? `<button type="button" id="btn-clear-blind-draft" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold">Clear Draft (${totalEntered})</button>` : ''}
-       <button type="button" id="btn-review-blind" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Review &amp; Reconcile (${totalEntered})</button>
-        <button type="button" id="btn-load-stockroom-74" class="kms-btn-alt px-3 py-1.5 text-xs">Load Stockroom Sheet (74)</button>
-        <button type="button" id="btn-load-freezer-cooler" class="kms-btn-alt px-3 py-1.5 text-xs">Load Freezer &amp; Cooler (19)</button></div>
+       <button type="button" id="btn-review-blind" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Review &amp; Reconcile (${totalEntered})</button></div>
         </div>
       </div>
     
