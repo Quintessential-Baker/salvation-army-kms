@@ -1604,6 +1604,158 @@ export function loadDecember2026Menu(forceOverwrite = true) {
 }
 
 
+
+export const DECEMBER_STANDARD_RECIPES = [
+  {
+    id: 'rec-chicken-patty',
+    name: 'Crispy Chicken Patty Sandwiches with French Fries',
+    category: 'Main Entree',
+    base_servings: 65,
+    prep_min: 15,
+    cook_min: 30,
+    allergens: ['wheat', 'soy'],
+    steps: [
+      'Preheat convection ovens to 400°F; arrange frozen chicken patties in a single layer on parchment-lined sheet pans.',
+      'Bake chicken patties 18–22 minutes until crispy and internal temperature reaches >=165°F.',
+      'Bake French fries at 400°F for 18–20 minutes until golden; hold all hot items >=135°F and serve with Daily Salad Bar & Mixed Fruit.'
+    ],
+    ingredients: [
+      { name: 'Chicken patties', qty: 65, unit: 'pieces', inv_id: 'item-60', stock_per_unit: 65, per100: 1.538 },
+      { name: 'French fries', qty: 20, unit: 'lbs', inv_id: 'item-53', stock_per_unit: 30, per100: 1.026 },
+      { name: 'Mayo', qty: 4, unit: 'cups', inv_id: 'item-35', stock_per_unit: 16, per100: 0.385 },
+      { name: 'Mixed fruit', qty: 12, unit: 'cups', inv_id: 'item-10', stock_per_unit: 72, per100: 0.256 }
+    ]
+  },
+  {
+    id: 'rec-beef-goulash',
+    name: 'Classic American Beef Goulash with Garlic Bread',
+    category: 'Main Entree',
+    base_servings: 65,
+    prep_min: 20,
+    cook_min: 40,
+    allergens: ['wheat'],
+    steps: [
+      'Brown ground beef in tilt skillet or stockpot until internal temperature reaches >=155°F; drain excess fat.',
+      'Stir in tomato sauce, chopped garlic, and beef stock; simmer 20 minutes.',
+      'Boil macaroni until al dente, drain well, and fold into meat sauce. Simmer to >=165°F, hold >=135°F, and serve with breadsticks & vanilla pudding.'
+    ],
+    ingredients: [
+      { name: 'Ground beef (hamburger)', qty: 15, unit: 'lbs', inv_id: 'item-56', stock_per_unit: 5, per100: 4.615 },
+      { name: 'Macaroni', qty: 8, unit: 'lbs', inv_id: 'item-29', stock_per_unit: 20, per100: 0.615 },
+      { name: 'Tomato sauce', qty: 24, unit: 'cups', inv_id: 'item-22', stock_per_unit: 8, per100: 4.615 },
+      { name: 'Chopped garlic', qty: 4, unit: 'tbsp', inv_id: 'item-69', stock_per_unit: 32, per100: 0.192 },
+      { name: 'Breadsticks', qty: 65, unit: 'pieces', inv_id: 'item-59', stock_per_unit: 65, per100: 1.538 },
+      { name: 'Vanilla pudding', qty: 12, unit: 'cups', inv_id: 'item-13', stock_per_unit: 12, per100: 1.538 }
+    ]
+  },
+  {
+    id: 'rec-hot-dogs',
+    name: 'All-Beef Hot Dogs & Baked Pork & Beans',
+    category: 'Main Entree',
+    base_servings: 65,
+    prep_min: 15,
+    cook_min: 30,
+    allergens: ['wheat'],
+    steps: [
+      'Simmer or grill all-beef hot dogs until internal temperature reaches >=165°F; hold in steam table pans >=135°F.',
+      'Heat pork & beans in hotel pans at 350°F for 25 minutes until bubbling (>=135°F).',
+      'Bake tater tots at 400°F until crisp; serve with ketchup, mustard, and pears.'
+    ],
+    ingredients: [
+      { name: 'Hot dogs', qty: 80, unit: 'pieces', inv_id: 'item-50', stock_per_unit: 80, per100: 1.538 },
+      { name: 'Pork & beans (large)', qty: 24, unit: 'cups', inv_id: 'item-20', stock_per_unit: 12, per100: 3.077 },
+      { name: 'Tater tots', qty: 20, unit: 'lbs', inv_id: 'item-54', stock_per_unit: 30, per100: 1.026 },
+      { name: 'Ketchup (large)', qty: 4, unit: 'cups', inv_id: 'item-5', stock_per_unit: 16, per100: 0.385 },
+      { name: 'Mustard (large)', qty: 2, unit: 'cups', inv_id: 'item-6', stock_per_unit: 16, per100: 0.192 },
+      { name: 'Pears', qty: 12, unit: 'cups', inv_id: 'item-42', stock_per_unit: 12, per100: 1.538 }
+    ]
+  },
+  {
+    id: 'rec-baked-ham',
+    name: 'Glazed Baked Ham & Scalloped Potatoes',
+    category: 'Main Entree',
+    base_servings: 65,
+    prep_min: 25,
+    cook_min: 60,
+    allergens: ['milk', 'wheat'],
+    steps: [
+      'Thaw sliced ham in Walk-in cooler 24–48 hours ahead. Arrange in hotel pans with pineapple juice glaze and bake at 325°F to >=145°F.',
+      'Prepare scalloped potatoes according to bulk pack instructions with milk and butter; bake until tender and >=165°F.',
+      'Bake biscuits until golden and heat green beans to >=135°F; serve with pineapple.'
+    ],
+    ingredients: [
+      { name: 'Sliced ham', qty: 18, unit: 'lbs', inv_id: 'item-47', stock_per_unit: 20, per100: 1.385 },
+      { name: 'Scalloped potatos', qty: 3, unit: 'boxes', inv_id: 'item-0', stock_per_unit: 1, per100: 4.615 },
+      { name: 'Biscuits', qty: 65, unit: 'pieces', inv_id: 'item-58', stock_per_unit: 65, per100: 1.538 },
+      { name: 'Green beans (small)', qty: 18, unit: 'cups', inv_id: 'item-18', stock_per_unit: 72, per100: 0.385 },
+      { name: 'Pineapple', qty: 12, unit: 'cups', inv_id: 'item-43', stock_per_unit: 12, per100: 1.538 }
+    ]
+  },
+  {
+    id: 'rec-tuna-casserole',
+    name: 'Creamy Tuna Noodle Casserole',
+    category: 'Main Entree',
+    base_servings: 65,
+    prep_min: 20,
+    cook_min: 40,
+    allergens: ['fish', 'milk', 'wheat'],
+    steps: [
+      'Boil egg noodles until al dente and drain well. Drain canned tuna thoroughly.',
+      'Combine egg noodles, flaked tuna, condensed soup base, milk, and shredded cheese in greased hotel pans.',
+      'Bake uncovered at 350°F for 30–35 minutes until bubbling and internal temperature reaches >=165°F; hold >=135°F.'
+    ],
+    ingredients: [
+      { name: 'Tuna fish', qty: 6, unit: 'cans', inv_id: 'item-2', stock_per_unit: 1, per100: 9.231 },
+      { name: 'Egg noodles', qty: 10, unit: 'lbs', inv_id: 'item-28', stock_per_unit: 10, per100: 1.538 },
+      { name: 'Chicken soup', qty: 12, unit: 'cups', inv_id: 'item-45', stock_per_unit: 72, per100: 0.256 },
+      { name: 'Shredded cheese', qty: 3, unit: 'lbs', inv_id: 'item-66', stock_per_unit: 5, per100: 0.923 },
+      { name: 'Butterscotch pudding', qty: 12, unit: 'cups', inv_id: 'item-14', stock_per_unit: 12, per100: 1.538 }
+    ]
+  },
+  {
+    id: 'rec-pierogies-meatballs',
+    name: 'Pierogies & Meatballs with Marinara',
+    category: 'Main Entree',
+    base_servings: 65,
+    prep_min: 15,
+    cook_min: 35,
+    allergens: ['wheat', 'milk'],
+    steps: [
+      'Thaw meatballs overnight in Walk-in cooler; simmer in spaghetti sauce until internal temperature reaches >=165°F.',
+      'Sauté or bake frozen pierogies with melted butter until tender and >=165°F.',
+      'Steam mixed vegetables to >=135°F and serve with peaches.'
+    ],
+    ingredients: [
+      { name: 'Pierogies', qty: 130, unit: 'pieces', inv_id: 'item-55', stock_per_unit: 130, per100: 1.538 },
+      { name: 'Meatballs', qty: 130, unit: 'pieces', inv_id: 'item-63', stock_per_unit: 160, per100: 1.25 },
+      { name: 'Spaghetti sauce (large)', qty: 18, unit: 'cups', inv_id: 'item-24', stock_per_unit: 72, per100: 0.385 },
+      { name: 'Mixed vegetables (small)', qty: 18, unit: 'cups', inv_id: 'item-16', stock_per_unit: 72, per100: 0.385 },
+      { name: 'Peaches (small)', qty: 12, unit: 'cups', inv_id: 'item-44', stock_per_unit: 72, per100: 0.256 }
+    ]
+  },
+  {
+    id: 'rec-sloppy-joes',
+    name: 'Classic Beef Sloppy Joes & Mashed Potatoes',
+    category: 'Main Entree',
+    base_servings: 65,
+    prep_min: 15,
+    cook_min: 35,
+    allergens: ['wheat', 'milk'],
+    steps: [
+      'Brown ground beef in tilt skillet to >=155°F; drain excess fat thoroughly.',
+      'Stir in Manwich sloppy joe sauce and simmer 15 minutes until internal temperature reaches >=165°F.',
+      'Prepare mashed potatoes with butter and milk; heat sweet corn to >=135°F and serve.'
+    ],
+    ingredients: [
+      { name: 'Ground beef (hamburger)', qty: 15, unit: 'lbs', inv_id: 'item-56', stock_per_unit: 5, per100: 4.615 },
+      { name: 'Manwich', qty: 2, unit: 'cans', inv_id: 'item-4', stock_per_unit: 1, per100: 3.077 },
+      { name: 'Mashed potatos', qty: 2, unit: 'pouches', inv_id: 'item-30', stock_per_unit: 6, per100: 0.513 },
+      { name: 'Corn (small)', qty: 18, unit: 'cups', inv_id: 'item-17', stock_per_unit: 72, per100: 0.385 },
+      { name: 'Biscuits', qty: 65, unit: 'pieces', inv_id: 'item-58', stock_per_unit: 65, per100: 1.538 }
+    ]
+  }
+];
+
 export function sanitizeLoadedState() {
   // A. Deduplicate menuPlan by service_date (prefer explicit mp-dec-* / SERVED / non-generic entries)
   if (Array.isArray(state.menuPlan)) {
@@ -1634,6 +1786,36 @@ export function sanitizeLoadedState() {
           const pack = Math.max(1, Number(meta.packQty) || 1);
           it.unit_price = Math.round((Number(meta.casePrice) / pack) * 100) / 100;
         }
+      }
+    });
+  }
+
+
+  // D. Ensure all 7 standardized December recipes exist & link December menu dates to their recipes
+  if (Array.isArray(state.recipes)) {
+    DECEMBER_STANDARD_RECIPES.forEach(defRec => {
+      if (!state.recipes.some(r => r.id === defRec.id)) {
+        state.recipes.push(normalizeRecipe(JSON.parse(JSON.stringify(defRec))));
+      }
+    });
+  }
+  if (Array.isArray(state.menuPlan)) {
+    const decRecipeMap = {
+      '2026-12-01': 'rec-spaghetti',
+      '2026-12-02': 'rec-chili',
+      '2026-12-04': 'rec-chicken-patty',
+      '2026-12-07': 'rec-beef-goulash',
+      '2026-12-08': 'rec-spaghetti',
+      '2026-12-09': 'rec-hot-dogs',
+      '2026-12-11': 'rec-baked-ham',
+      '2026-12-14': 'rec-tuna-casserole',
+      '2026-12-15': 'rec-pierogies-meatballs',
+      '2026-12-16': 'rec-sloppy-joes',
+      '2026-12-18': 'rec-mwrarwcy-0gf0'
+    };
+    state.menuPlan.forEach(mp => {
+      if (mp && !mp.recipe_id && decRecipeMap[mp.service_date]) {
+        mp.recipe_id = decRecipeMap[mp.service_date];
       }
     });
   }
