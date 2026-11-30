@@ -5792,3 +5792,469 @@ setInterval(() => {
     }
   }
 }, 1200);
+
+
+// === KMS_TRAINING_CENTER_V3 ===
+const TC_STORAGE_KEY = 'kms_training_center_v3';
+
+const TC_DEFAULT_MODULES = [
+  {
+    id: 'tc-shift-hygiene',
+    title: '1. Butler Shift Flow, Hygiene & Floor Safety',
+    version: 'v1.0',
+    targetRole: 'ALL',
+    body: 'Mon/Tue/Wed/Fri shifts run 8:30 AM–2:30 PM (breaks 10:30–10:45 AM & 1:30–1:45 PM; lunch service 11:30 AM–12:30 PM). Thursday is prep, inventory & admin. Wear closed-toe non-slip shoes, hair restraint, and plain band ring only. Wash hands 20 seconds, wear gloves for ready-to-eat food, stay home until 24 hrs symptom-free if ill, use only the back-alley ashcan for smoking (followed by a 20s handwash), and call out "Behind," "Hot," or "Sharp."',
+    question: 'How long must you wash hands before handling food or after returning from a break?',
+    options: ['10 seconds', '20 seconds', '5 seconds'],
+    correctIndex: 1
+  },
+  {
+    id: 'tc-temps-cooling',
+    title: '2. Temperatures, 2-Stage Cooling & Serving Line',
+    version: 'v1.0',
+    targetRole: 'ALL',
+    body: 'Commercial Danger Zone is 41°F–135°F. Hold cold food/salad bar ≤ 41°F (walk-in target 33°F–40°F; freezer ≤ 0°F) and hot food ≥ 135°F. Minimum internal cook/reheat temps (15 sec): 165°F poultry & reheats, 155°F ground meat, 145°F whole cuts. Cool hot TCS food 135°F → 70°F within 2 hours, then ≤ 41°F within 6 hours total using shallow 2-inch pans or ice baths. Never mix fresh food into old serving pans.',
+    question: 'What is the ServSafe Temperature Danger Zone?',
+    options: ['41°F – 135°F', '32°F – 100°F', '50°F – 165°F'],
+    correctIndex: 0
+  },
+  {
+    id: 'tc-sink-storage-fifo',
+    title: '3. 3-Compartment Sink, Walk-In Order & Day-Dot FIFO',
+    version: 'v1.0',
+    targetRole: 'ALL',
+    body: '3-Sink steps: 1) Scrape → 2) Wash (≥ 110°F soapy water) → 3) Rinse → 4) Sanitize (Quat 200–400 ppm or Chlorine 50–100 ppm verified with test strips, 30–60 sec) → 5) Air-dry only (never towel-dry). Walk-in shelf order top-to-bottom: Ready-to-Eat/produce → seafood/whole cuts → ground meat → raw poultry on BOTTOM. Store dry goods ≥ 6 inches off the floor. Use FIFO and 4-part Day-Dot labels (Item Name, Prep/Open Date, Use-By ≤ 7 days incl. Day 1, Initials); never store leftovers in open metal cans.',
+    question: 'Which item belongs strictly on the BOTTOM shelf of the walk-in cooler?',
+    options: ['Washed salad greens', 'Cooked leftovers', 'Raw poultry'],
+    correctIndex: 2
+  },
+  {
+    id: 'tc-kms-daily-ops',
+    title: '4. Daily KMS Logs, Maintenance & Tablet Security',
+    version: 'v1.0',
+    targetRole: 'STAFF',
+    body: 'Log Store-Use pulls and Waste/Spoilage ("Crack") in real time so stock stays accurate. Pull next-day frozen items to thaw at ≤ 41°F in the walk-in. Complete weekly Friday deep clean & fryer boil-out, and monthly 32°F ice-water thermometer calibration. Use your own PIN and lock the shared tablet whenever stepping away.',
+    question: 'How should probe thermometers be calibrated each month?',
+    options: ['In a 32°F ice-water bath', 'In room-temperature air', 'Under cold tap water'],
+    correctIndex: 0
+  },
+  {
+    id: 'tc-manager-inventory-coaching',
+    title: '5. Friday Blind Counts, 3rd-Friday Orders & Coaching',
+    version: 'v1.0',
+    targetRole: 'MANAGER',
+    body: 'Run weekly Friday physical counts to reconcile dry, cold, and frozen stock. Consolidate menu demand and 30-day par levels by vendor and finalize monthly orders by the 3rd Friday of each month. Coach new staff and volunteers using the progressive method: "Watch me → Work with me → Now I will watch you."',
+    question: 'When are monthly bulk vendor orders finalized?',
+    options: ['Last day of the month', '3rd Friday of the month', '1st Monday of the month'],
+    correctIndex: 1
+  }
+];
+
+function tcLoad() {
+  const fallback = { modules: TC_DEFAULT_MODULES.slice(), acks: {}, retrain: {}, logs: [] };
+  try {
+    const raw = localStorage.getItem(TC_STORAGE_KEY);
+    if (!raw) return fallback;
+    const d = JSON.parse(raw);
+    return {
+      modules: Array.isArray(d.modules) && d.modules.length ? d.modules : fallback.modules,
+      acks: d.acks && typeof d.acks === 'object' ? d.acks : {},
+      retrain: d.retrain && typeof d.retrain === 'object' ? d.retrain : {},
+      logs: Array.isArray(d.logs) ? d.logs : []
+    };
+  } catch (_) {
+    return fallback;
+  }
+}
+
+function tcSave(data) {
+  localStorage.setItem(TC_STORAGE_KEY, JSON.stringify(data));
+}
+
+function tcCurrentUser() {
+  try {
+    if (typeof state === 'undefined' || !state || state.isLocked || !state.currentUser) return null;
+    const u = state.currentUser;
+    if (!(u.id || u.username || u.name)) return null;
+    return {
+      key: String(u.id || u.username || u.name),
+      name: String(u.name || u.username || 'User'),
+      role: String(u.role || 'VOLUNTEER').toUpperCase()
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
+function tcModuleAppliesToRole(mod, role) {
+  const t = String(mod.targetRole || 'ALL').toUpperCase();
+  const r = String(role || 'VOLUNTEER').toUpperCase();
+  if (t === 'ALL') return true;
+  if (t === r) return true;
+  if (t === 'STAFF' && (r === 'STAFF' || r === 'MANAGER' || r === 'ADMIN')) return true;
+  if (t === 'MANAGER' && (r === 'MANAGER' || r === 'ADMIN')) return true;
+  return false;
+}
+
+function tcPendingForAccount(userKey, role, data) {
+  const acks = data.acks[userKey] || {};
+  const forced = new Set(data.retrain[userKey] || []);
+  return data.modules.filter(m => {
+    const isForced = forced.has(m.id);
+    if (!isForced && !tcModuleAppliesToRole(m, role)) return false;
+    return isForced || acks[m.id] !== (m.version || 'v1.0');
+  });
+}
+
+function tcRecordCompletion(user, mod) {
+  const data = tcLoad();
+  data.acks[user.key] = data.acks[user.key] || {};
+  data.acks[user.key][mod.id] = mod.version || 'v1.0';
+  if (Array.isArray(data.retrain[user.key])) {
+    data.retrain[user.key] = data.retrain[user.key].filter(id => id !== mod.id);
+  }
+  data.logs.unshift({
+    userKey: user.key,
+    userName: user.name,
+    role: user.role,
+    moduleId: mod.id,
+    moduleTitle: mod.title,
+    version: mod.version || 'v1.0',
+    completedAt: new Date().toISOString()
+  });
+  data.logs = data.logs.slice(0, 300);
+  tcSave(data);
+  if (typeof logActivity === 'function') {
+    try { logActivity('TRAINING_COMPLETE', `${user.name} (${user.role}) completed "${mod.title}" [${mod.version || 'v1.0'}]`); } catch (_) {}
+  }
+}
+
+function tcOpenLoginPopup(forceAll = false) {
+  const user = tcCurrentUser();
+  if (!user) return;
+  if (document.getElementById('tc-login-modal')) return;
+  const data = tcLoad();
+  const list = forceAll
+    ? data.modules.filter(m => tcModuleAppliesToRole(m, user.role) || (data.retrain[user.key] || []).includes(m.id))
+    : tcPendingForAccount(user.key, user.role, data);
+  if (!list.length) return;
+
+  const modal = document.createElement('div');
+  modal.id = 'tc-login-modal';
+  modal.className = 'fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4';
+  modal.innerHTML = `
+    <div class="bg-white text-slate-900 rounded-xl shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-5 space-y-4 border border-slate-200">
+      <div class="flex items-start justify-between gap-3 border-b pb-3">
+        <div>
+          <div class="text-xs font-extrabold uppercase tracking-wider text-[#b3122b]">Required Training &amp; Retraining</div>
+          <h2 class="text-lg font-extrabold text-[#1b365d]">${user.name} (${user.role}) — ${list.length} Pending Module${list.length === 1 ? '' : 's'}</h2>
+        </div>
+        <button type="button" id="tc-modal-close" class="px-2.5 py-1 rounded text-xs font-bold bg-slate-100 hover:bg-slate-200">Close</button>
+      </div>
+      <div class="space-y-3">
+        ${list.map(m => `
+          <div class="p-3.5 rounded-lg border border-slate-200 bg-slate-50 space-y-2" data-tc-card="${m.id}">
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-bold text-sm text-[#1b365d]">${m.title}</div>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-900">${m.version || 'v1.0'}</span>
+            </div>
+            <p class="text-xs text-slate-700 leading-relaxed">${m.body}</p>
+            ${m.question && Array.isArray(m.options) && m.options.length ? `
+              <div class="pt-1 border-t border-slate-200 space-y-1">
+                <div class="text-xs font-bold text-slate-800">Quick Check: ${m.question}</div>
+                <div class="flex flex-wrap gap-2">
+                  ${m.options.map((opt, idx) => `
+                    <label class="flex items-center gap-1.5 text-xs bg-white px-2 py-1 rounded border border-slate-200 cursor-pointer">
+                      <input type="radio" name="tc-q-${m.id}" value="${idx}" />
+                      <span>${opt}</span>
+                    </label>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
+            <label class="flex items-center gap-2 text-xs font-semibold pt-1 cursor-pointer">
+              <input type="checkbox" class="tc-modal-ack" data-mod-id="${m.id}" />
+              <span>I understand and agree to follow this standard</span>
+            </label>
+            <div class="tc-card-err text-[11px] font-bold text-red-700 hidden"></div>
+          </div>
+        `).join('')}
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2 border-t">
+        <button type="button" id="tc-modal-submit" class="px-4 py-2 rounded-lg text-xs font-bold bg-[#1b365d] text-white">Submit &amp; Log Completion</button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+
+  document.getElementById('tc-modal-close')?.addEventListener('click', () => modal.remove());
+  document.getElementById('tc-modal-submit')?.addEventListener('click', () => {
+    let allValid = true;
+    list.forEach(m => {
+      const card = modal.querySelector(`[data-tc-card="${m.id}"]`);
+      const errEl = card?.querySelector('.tc-card-err');
+      const ack = card?.querySelector('.tc-modal-ack')?.checked;
+      let errMsg = '';
+      if (!ack) errMsg = 'Please check the acknowledgment box.';
+      if (!errMsg && m.question && Array.isArray(m.options) && m.options.length) {
+        const picked = card?.querySelector(`input[name="tc-q-${m.id}"]:checked`);
+        if (!picked) errMsg = 'Please answer the Quick Check question.';
+        else if (Number(picked.value) !== Number(m.correctIndex || 0)) errMsg = 'Check your answer against the standard above and try again.';
+      }
+      if (errMsg) {
+        allValid = false;
+        if (errEl) { errEl.textContent = errMsg; errEl.classList.remove('hidden'); }
+      } else if (errEl) {
+        errEl.classList.add('hidden');
+      }
+    });
+    if (!allValid) return;
+    list.forEach(m => tcRecordCompletion(user, m));
+    modal.remove();
+    if (typeof window.__hydrateTrainingCenter === 'function') window.__hydrateTrainingCenter();
+  });
+}
+
+window.__hydrateTrainingCenter = function() {
+  const root = document.getElementById('kms-help-root');
+  if (!root) return;
+  const user = tcCurrentUser() || { key: 'guest', name: 'Guest', role: 'VOLUNTEER' };
+  const data = tcLoad();
+
+  // Subtabs
+  root.querySelectorAll('.tc-subtab').forEach(btn => {
+    btn.onclick = () => {
+      const target = btn.getAttribute('data-tc-tab');
+      root.querySelectorAll('.tc-subtab').forEach(b => {
+        const active = b.getAttribute('data-tc-tab') === target;
+        b.className = 'tc-subtab px-3 py-1.5 rounded-lg text-xs font-bold ' + (active ? 'bg-[#1b365d] text-white' : 'bg-slate-100 text-slate-800');
+      });
+      root.querySelectorAll('.tc-panel').forEach(p => p.classList.toggle('hidden', p.id !== 'tc-panel-' + target));
+    };
+  });
+
+  const openBtn = document.getElementById('tc-open-popup-btn');
+  if (openBtn) openBtn.onclick = () => tcOpenLoginPopup(true);
+
+  // 1. My Training grid
+  const myGrid = document.getElementById('tc-my-modules-grid');
+  if (myGrid) {
+    const acks = data.acks[user.key] || {};
+    const forced = new Set(data.retrain[user.key] || []);
+    const mods = data.modules.filter(m => forced.has(m.id) || tcModuleAppliesToRole(m, user.role));
+    myGrid.innerHTML = mods.map(m => {
+      const ver = m.version || 'v1.0';
+      const needsRetrain = forced.has(m.id);
+      const isDone = !needsRetrain && acks[m.id] === ver;
+      return `
+        <div class="kms-card p-3.5 space-y-2 border border-[var(--line)]">
+          <div class="flex items-center justify-between gap-2">
+            <div class="font-bold text-[#1b365d]">${m.title}</div>
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded ${needsRetrain ? 'bg-red-100 text-red-800' : (isDone ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800')}">
+              ${needsRetrain ? 'Retraining Required' : (isDone ? 'Completed · ' + ver : 'Pending · ' + ver)}
+            </span>
+          </div>
+          <p class="opacity-85 leading-relaxed">${m.body}</p>
+          <div class="pt-1">
+            <button type="button" class="tc-complete-one px-3 py-1 rounded text-[11px] font-bold bg-[#1b365d] text-white" data-mod-id="${m.id}">
+              ${isDone ? 'Review / Re-Acknowledge' : 'Complete & Log'}
+            </button>
+          </div>
+        </div>`;
+    }).join('');
+    myGrid.querySelectorAll('.tc-complete-one').forEach(btn => {
+      btn.onclick = () => {
+        const mod = tcLoad().modules.find(x => x.id === btn.getAttribute('data-mod-id'));
+        if (mod) { tcRecordCompletion(user, mod); window.__hydrateTrainingCenter(); }
+      };
+    });
+  }
+
+  // 2. Per-Account Train / Retrain Matrix (Managers & Admins)
+  const modSelect = document.getElementById('tc-assign-mod-select');
+  const matrixEl = document.getElementById('tc-account-matrix');
+  if (modSelect && matrixEl) {
+    modSelect.innerHTML = `<option value="__ALL__">All Role Modules</option>` + data.modules.map(m => `<option value="${m.id}">${m.title} (${m.version || 'v1.0'})</option>`).join('');
+    const users = (typeof state !== 'undefined' && Array.isArray(state.users) && state.users.length) ? state.users : [user];
+
+    matrixEl.innerHTML = `
+      <table class="w-full text-xs border-collapse">
+        <thead>
+          <tr class="border-b border-[var(--line)] text-left text-[11px] uppercase opacity-75">
+            <th class="py-2 pr-3">Account</th>
+            <th class="py-2 pr-3">Role</th>
+            <th class="py-2 pr-3">Status</th>
+            <th class="py-2 text-right">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${users.map(u => {
+            const uKey = String(u.id || u.username || u.name);
+            const uRole = String(u.role || 'VOLUNTEER').toUpperCase();
+            const pending = tcPendingForAccount(uKey, uRole, data);
+            const badge = pending.length
+              ? `<span class="px-2 py-0.5 rounded font-bold bg-amber-100 text-amber-900">${pending.length} Pending / Retrain</span>`
+              : `<span class="px-2 py-0.5 rounded font-bold bg-emerald-100 text-emerald-800">Up to Date</span>`;
+            return `
+              <tr class="border-b border-[var(--line)]">
+                <td class="py-2 pr-3 font-bold text-[#1b365d]">${u.name || u.username || uKey}</td>
+                <td class="py-2 pr-3">${uRole}</td>
+                <td class="py-2 pr-3">${badge}</td>
+                <td class="py-2 text-right">
+                  <button type="button" class="tc-retrain-user px-2.5 py-1 rounded text-[11px] font-bold bg-[#b3122b] text-white" data-u-key="${uKey}" data-u-role="${uRole}">
+                    Assign / Retrain Next Login
+                  </button>
+                </td>
+              </tr>`;
+          }).join('')}
+        </tbody>
+      </table>`;
+
+    matrixEl.querySelectorAll('.tc-retrain-user').forEach(btn => {
+      btn.onclick = () => {
+        const uKey = btn.getAttribute('data-u-key');
+        const uRole = btn.getAttribute('data-u-role');
+        const chosen = modSelect.value;
+        const cur = tcLoad();
+        const existing = new Set(cur.retrain[uKey] || []);
+        if (chosen === '__ALL__') {
+          cur.modules.filter(m => tcModuleAppliesToRole(m, uRole)).forEach(m => existing.add(m.id));
+        } else {
+          existing.add(chosen);
+        }
+        cur.retrain[uKey] = [...existing];
+        tcSave(cur);
+        window.__hydrateTrainingCenter();
+        if (typeof showToast === 'function') try { showToast('Retraining assigned — will pop up on next login.'); } catch (_) {}
+      };
+    });
+
+    const retrainAllBtn = document.getElementById('tc-retrain-all-btn');
+    if (retrainAllBtn) {
+      retrainAllBtn.onclick = () => {
+        const chosen = modSelect.value;
+        const cur = tcLoad();
+        users.forEach(u => {
+          const uKey = String(u.id || u.username || u.name);
+          const uRole = String(u.role || 'VOLUNTEER').toUpperCase();
+          const set = new Set(cur.retrain[uKey] || []);
+          if (chosen === '__ALL__') {
+            cur.modules.filter(m => tcModuleAppliesToRole(m, uRole)).forEach(m => set.add(m.id));
+          } else {
+            const m = cur.modules.find(x => x.id === chosen);
+            if (m && tcModuleAppliesToRole(m, uRole)) set.add(m.id);
+          }
+          cur.retrain[uKey] = [...set];
+        });
+        tcSave(cur);
+        window.__hydrateTrainingCenter();
+        if (typeof showToast === 'function') try { showToast('Retraining queued for all matching accounts.'); } catch (_) {}
+      };
+    }
+  }
+
+  // 3. Add / Edit Modules list & form
+  const modListEl = document.getElementById('tc-manage-modules-list');
+  if (modListEl) {
+    modListEl.innerHTML = data.modules.map(m => `
+      <div class="p-2.5 rounded-lg border border-[var(--line)] flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div class="font-bold text-[#1b365d]">${m.title} <span class="opacity-70">[${m.version || 'v1.0'} · ${m.targetRole || 'ALL'}]</span></div>
+          <div class="opacity-75 line-clamp-1">${m.body}</div>
+        </div>
+        <div class="flex gap-1.5">
+          <button type="button" class="tc-edit-btn px-2.5 py-1 rounded text-[11px] font-bold bg-blue-50 text-blue-900" data-id="${m.id}">Edit</button>
+          <button type="button" class="tc-del-btn px-2.5 py-1 rounded text-[11px] font-bold bg-red-50 text-red-800" data-id="${m.id}">Delete</button>
+        </div>
+      </div>`).join('');
+
+    modListEl.querySelectorAll('.tc-edit-btn').forEach(btn => {
+      btn.onclick = () => {
+        const m = tcLoad().modules.find(x => x.id === btn.getAttribute('data-id'));
+        if (!m) return;
+        document.getElementById('tc-edit-id').value = m.id;
+        document.getElementById('tc-in-title').value = m.title || '';
+        document.getElementById('tc-in-version').value = m.version || 'v1.0';
+        document.getElementById('tc-in-role').value = m.targetRole || 'ALL';
+        document.getElementById('tc-in-body').value = m.body || '';
+        document.getElementById('tc-in-question').value = m.question || '';
+        document.getElementById('tc-in-options').value = Array.isArray(m.options) ? m.options.join(' | ') : '';
+        document.getElementById('tc-in-answer').value = Number(m.correctIndex || 0);
+      };
+    });
+
+    modListEl.querySelectorAll('.tc-del-btn').forEach(btn => {
+      btn.onclick = () => {
+        const cur = tcLoad();
+        cur.modules = cur.modules.filter(x => x.id !== btn.getAttribute('data-id'));
+        tcSave(cur);
+        window.__hydrateTrainingCenter();
+      };
+    });
+
+    document.getElementById('tc-editor-reset').onclick = () => {
+      document.getElementById('tc-edit-id').value = '';
+      document.getElementById('tc-in-title').value = '';
+      document.getElementById('tc-in-version').value = 'v1.0';
+      document.getElementById('tc-in-role').value = 'ALL';
+      document.getElementById('tc-in-body').value = '';
+      document.getElementById('tc-in-question').value = '';
+      document.getElementById('tc-in-options').value = '';
+      document.getElementById('tc-in-answer').value = '0';
+    };
+
+    document.getElementById('tc-save-mod-btn').onclick = () => {
+      const editId = document.getElementById('tc-edit-id').value.trim();
+      const title = document.getElementById('tc-in-title').value.trim();
+      let version = document.getElementById('tc-in-version').value.trim() || 'v1.0';
+      const targetRole = document.getElementById('tc-in-role').value;
+      const body = document.getElementById('tc-in-body').value.trim();
+      const question = document.getElementById('tc-in-question').value.trim();
+      const options = document.getElementById('tc-in-options').value.split('|').map(s => s.trim()).filter(Boolean);
+      const correctIndex = Number(document.getElementById('tc-in-answer').value || 0);
+      const bump = document.getElementById('tc-in-bump').checked;
+      if (!title || !body) return;
+
+      const cur = tcLoad();
+      if (editId) {
+        cur.modules = cur.modules.map(m => {
+          if (m.id !== editId) return m;
+          let nextVer = version;
+          if (bump && nextVer === (m.version || 'v1.0')) {
+            const match = nextVer.match(/^(.*?)(\d+)$/);
+            nextVer = match ? `${match[1]}${Number(match[2]) + 1}` : nextVer + '.1';
+          }
+          return { ...m, title, version: nextVer, targetRole, body, question, options, correctIndex };
+        });
+      } else {
+        cur.modules.push({ id: 'tc-' + Date.now(), title, version, targetRole, body, question, options, correctIndex });
+      }
+      tcSave(cur);
+      document.getElementById('tc-editor-reset').click();
+      window.__hydrateTrainingCenter();
+      if (typeof showToast === 'function') try { showToast('Training module saved.'); } catch (_) {}
+    };
+  }
+
+  // 4. Completion Log
+  const logEl = document.getElementById('tc-audit-log-list');
+  if (logEl) {
+    logEl.innerHTML = data.logs.length
+      ? data.logs.slice(0, 60).map(l => `
+          <div class="p-2 rounded border border-[var(--line)] flex flex-wrap items-center justify-between gap-2">
+            <span><strong>${l.userName}</strong> (${l.role}) completed <strong>${l.moduleTitle}</strong> <span class="font-bold">[${l.version}]</span></span>
+            <span class="text-[11px] opacity-70">${new Date(l.completedAt).toLocaleString()}</span>
+          </div>`).join('')
+      : '<div class="opacity-65">No training completions logged yet.</div>';
+  }
+};
+
+// Post-login check: trigger training popup only when unlocked and pending/retrain exists
+setInterval(() => {
+  const user = tcCurrentUser();
+  if (!user) return;
+  if (document.getElementById('tc-login-modal')) return;
+  const pending = tcPendingForAccount(user.key, user.role, tcLoad());
+  if (pending.length) {
+    tcOpenLoginPopup(false);
+  }
+}, 1000);
