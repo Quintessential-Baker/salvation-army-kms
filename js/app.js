@@ -5240,9 +5240,42 @@ function hydrateTrainingCenterUI() {
   }, { once: true });
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+
+
+function isUserAuthenticatedAndUnlocked() {
+  try {
+    if (typeof state !== 'undefined' && state && state.isLocked) return false;
+    const u = (typeof state !== 'undefined' && state.currentUser) ? state.currentUser : null;
+    return Boolean(u && (u.id || u.username || u.name));
+  } catch (_) {
+    return false;
+  }
+}
+
+function maybeShowPostLoginTrainingPopup() {
+  if (!isUserAuthenticatedAndUnlocked()) return;
+  const pending = getPendingModulesForUser();
+  if (pending.length) {
+    renderTrainingPopup(false);
+  }
+}
+
+window.addEventListener('kms:unlocked', () => {
   setTimeout(() => {
     hydrateTrainingCenterUI();
-    renderTrainingPopup(false);
-  }, 250);
+    maybeShowPostLoginTrainingPopup();
+  }, 150);
 });
+
+setInterval(() => {
+  if (isUserAuthenticatedAndUnlocked() && !document.getElementById('kms-training-popup-modal')) {
+    const key = 'kms_popup_shown_session_' + getCurrentUserKey();
+    if (!sessionStorage.getItem(key)) {
+      const pending = getPendingModulesForUser();
+      if (pending.length) {
+        sessionStorage.setItem(key, '1');
+        renderTrainingPopup(false);
+      }
+    }
+  }
+}, 600);

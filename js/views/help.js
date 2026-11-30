@@ -313,37 +313,6 @@ export function renderPageGuideBanner(tabId) {
   if (state.dismissedGuides && state.dismissedGuides[tabId]) return '';
   return `
 
-    <div id="kms-training-center" class="kms-card p-4 space-y-4 border-l-4 border-l-[#1b365d]">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 class="text-sm font-extrabold uppercase tracking-wider text-[#1b365d]">Kitchen Training &amp; Retraining Modules</h3>
-          <p class="text-xs opacity-75">Complete assigned onboarding or retraining modules. Managers &amp; Admins can add, update, or trigger retraining anytime.</p>
-        </div>
-        <button type="button" id="btn-open-training-modal" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1b365d] text-white">
-          Open Training Popup
-        </button>
-      </div>
-      <div id="kms-training-modules-list" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs"></div>
-      <div id="kms-training-admin-box" class="p-3 rounded-lg border border-[var(--line)] bg-slate-50/60 space-y-2.5 hidden">
-        <div class="text-xs font-extrabold uppercase tracking-wider text-[#1b365d]">Add / Update Module or Assign Retraining</div>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
-          <input id="tr-mod-title" type="text" placeholder="Module Title (e.g., Cold Storage & FIFO)" class="px-2.5 py-1.5 rounded border border-[var(--line)] bg-white" />
-          <input id="tr-mod-tag" type="text" placeholder="Tag / Cadence (e.g., Onboarding / Retraining)" class="px-2.5 py-1.5 rounded border border-[var(--line)] bg-white" />
-          <select id="tr-mod-target" class="px-2.5 py-1.5 rounded border border-[var(--line)] bg-white">
-            <option value="ALL">All Users (First Login / Retrain)</option>
-            <option value="VOLUNTEER">Volunteers</option>
-            <option value="STAFF">Staff</option>
-            <option value="MANAGER">Managers &amp; Admins</option>
-          </select>
-        </div>
-        <textarea id="tr-mod-body" rows="2" placeholder="Clear step-by-step training instructions..." class="w-full px-2.5 py-1.5 rounded border border-[var(--line)] bg-white text-xs"></textarea>
-        <div class="flex flex-wrap gap-2">
-          <button type="button" id="btn-save-training-module" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1b365d] text-white">Save Module</button>
-          <button type="button" id="btn-trigger-retraining" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#b3122b] text-white">Trigger Retraining Popup Now</button>
-        </div>
-      </div>
-    </div>
-
     <div class="kms-card p-4 space-y-3 border-l-4 border-l-[#b3122b]">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
