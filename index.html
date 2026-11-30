@@ -293,6 +293,14 @@
     }
 
     @media print {
+      /* Keep Full 7-Day Monthly Calendar on 1 Page */
+      .menu-cal-cell {
+        min-height: 62px !important;
+        padding: 3px 4px !important;
+        font-size: 8.5pt !important;
+        line-height: 1.2 !important;
+      }
+
       /* Crisp Prep & Main Sheet Spacing on Standard US Letter */
       .sa-print-shell .kms-card {
         border: 1.5px solid #000000 !important;
@@ -430,14 +438,17 @@
         page-break-inside: avoid !important;
         break-inside: avoid !important;
       }
-      .sa-print-banner, .sa-hero-banner {
-        background: #f8fafc !important;
-        color: #1b365d !important;
+      .sa-print-banner, .sa-hero-banner, .sa-sheet-banner {
+        background-color: #0a1628 !important;
+        background: #0a1628 !important;
+        color: #ffffff !important;
         border-bottom: 3px solid #b3122b !important;
         padding: 8px 12px !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
       }
-      .sa-print-banner *, .sa-hero-banner * { color: #1b365d !important; }
-      .sa-print-banner .sa-sub, .sa-hero-banner .text-amber-300 { color: #b3122b !important; }
+      .sa-print-banner *, .sa-hero-banner *, .sa-sheet-banner * { color: #ffffff !important; }
+      .sa-print-banner .sa-sub, .sa-hero-banner .text-amber-300, .sa-sheet-banner .sa-sub { color: #fde68a !important; }
       .sa-shield-badge, .sa-print-banner .bg-\[\#b3122b\], .sa-hero-banner .bg-\[\#b3122b\] {
         background: #b3122b !important;
         color: #ffffff !important;
@@ -464,7 +475,7 @@
       table { width: 100% !important; border-collapse: collapse !important; }
       thead { display: table-header-group; }
       thead tr, thead th { background: #1b365d !important; color: #ffffff !important; }
-      th, td { border: 1px solid #cbd5e1 !important; padding: 4px 6px !important; }
+      th, td { border: 1.25px solid #000000 !important; padding: 4px 6px !important; color: #000000 !important; }
       tbody tr:nth-child(even) { background: #f8fafc !important; }
       input, select, textarea {
         border: none !important;
