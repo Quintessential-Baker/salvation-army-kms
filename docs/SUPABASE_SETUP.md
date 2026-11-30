@@ -1,10 +1,5 @@
-# Supabase Backend & Edge Functions Setup
+# Supabase Setup Guide
 
-1. **Create Project:** Create a new project in Supabase and open **SQL Editor → New Query**.
-2. **Run Schema:** Copy and execute the full contents of `supabase/schema.sql` to create all tables, triggers, and Row-Level Security (RLS) policies.
-3. **Configure Site URL:** Under **Authentication → URL Configuration**, add your live GitHub Pages URL (`[https://quintessential-baker.github.io/salvation-army-kms/](https://quintessential-baker.github.io/salvation-army-kms/)`) to **Site URL** and **Redirect URLs**.
-4. **Deploy Edge Functions (Optional):**
-   ```bash
-   supabase functions deploy notify-alert
-   supabase functions deploy scrape-recipe
-   ```
+1. Open your project in the Supabase Dashboard and run `supabase/schema.sql` in the **SQL Editor** if initializing tables and policies from scratch.
+2. Under **Authentication → URL Configuration**, include your live app URL (`https://quintessential-baker.github.io/salvation-army-kms/`) in **Site URL** and **Redirect URLs**.
+3. If deploying Edge Functions (`notify-alert`, `scrape-recipe`), configure any secrets in the Supabase Dashboard rather than committing secrets to Git.

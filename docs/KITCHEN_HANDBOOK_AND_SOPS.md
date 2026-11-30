@@ -1,12 +1,7 @@
-# The Salvation Army — Butler, PA Kitchen & Dining Room SOPs
+# Butler, PA Kitchen & Dining Room SOPs
 
-## Schedule & Service Hours
-- **Lunch Service Days:** Monday, Tuesday, Wednesday, Friday (11:30 AM – 12:30 PM)
-- **Standard Shift:** 8:30 AM – 2:30 PM
-- **Admin, Pantry Intake & Deep Prep Day:** Thursday (No public hot lunch service)
-
-## Core ServSafe & Storage Protocols
-- **Day-Dot Labeling:** All prepped items, leftovers, and opened commercial packages must be transferred out of metal cans into food-safe containers and labeled with **Item Name, Prep/Open Date, Use-By Date (max 7 days at ≤ 41°F), and Initials**.
-- **Temperature Critical Limits:** Cold holding `≤ 41°F` | Hot holding `≥ 135°F` | Poultry & reheated leftovers `≥ 165°F`.
-- **2-Stage Cooling:** Cool hot foods from `135°F` to `70°F` within **2 hours**, and from `70°F` to `41°F` or below within **4 additional hours** (6 hours total).
-- **Inventory & Ordering Cycle:** Log daily usage and spoilage/breakage ("crack") immediately; conduct full 6-zone blind physical counts on Fridays; submit consolidated monthly vendor orders by the **3rd Friday of each month**.
+- **Schedule:** Mon/Tue/Wed/Fri lunch service (**11:30 AM – 12:30 PM**), standard shift **8:30 AM – 2:30 PM**, and **Thursday** for prep, inventory, and admin.
+- **Temperature & Cooling Rules:** Danger zone is **41°F–135°F**. Cold holding **≤ 41°F**, hot holding **≥ 135°F**, poultry/reheating **≥ 165°F**. Two-stage cooling requires **135°F → 70°F within 2 hours** and **≤ 41°F within 6 hours total**.
+- **Hygiene & Sink Steps:** Wash hands for **20 seconds**, wear gloves for ready-to-eat foods, and follow the 3-compartment sink sequence (**scrape/pre-rinse → wash → rinse → sanitize with test strip → air-dry**, no towel drying).
+- **FIFO & Day-Dot Labels:** Label prepped/opened items with item name, date, and use-by date (**≤ 7 days** refrigerated) in FIFO order; never mix fresh food into old pans.
+- **Inventory & Ordering:** Log store-use pulls and waste/spoilage promptly, perform Friday physical counts, and finalize monthly orders by the **3rd Friday**.
