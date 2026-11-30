@@ -301,6 +301,7 @@ export function cloudManaged() {
 }
 
 export function saveState() {
+  try { enforceDataAccuracy(); } catch (_) {}
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch (e) {}
@@ -1837,5 +1838,36 @@ export function sanitizeLoadedState() {
         { name: 'Cranberry sauce', qty: 8, unit: 'cups', inv_id: 'item-39', stock_per_unit: 4, per100: 2.667 }
       ];
     }
+  }
+}
+
+
+export function enforceDataAccuracy() {
+  if (Array.isArray(state.items)) {
+    state.items.forEach(it => {
+      if (!it) return;
+      const n = Number(it.on_hand);
+      it.on_hand = Number.isFinite(n) ? Math.max(0, Math.round(n * 100) / 100) : 0;
+      if (it.par !== null && it.par !== undefined && it.par !== '') {
+        const p = Number(it.par);
+        if (Number.isFinite(p)) it.par = Math.max(0, Math.round(p * 100) / 100);
+      }
+    });
+  }
+  if (Array.isArray(state.menuPlan)) {
+    const bestByDate = new Map();
+    state.menuPlan.forEach(mp => {
+      if (!mp || !mp.service_date) return;
+      const prev = bestByDate.get(mp.service_date);
+      if (!prev) { bestByDate.set(mp.service_date, mp); return; }
+      const score = (m) =>
+        (m.status === 'SERVED' ? 20 : 0) +
+        (String(m.id || '').startsWith('mp-dec-') ? 10 : 0) +
+        (m.status === 'CLOSED' ? 6 : 0) +
+        (m.recipe_id ? 4 : 0) +
+        (m.custom_title && m.custom_title !== 'Community Meal' ? 2 : 0);
+      if (score(mp) >= score(prev)) bestByDate.set(mp.service_date, mp);
+    });
+    state.menuPlan = Array.from(bestByDate.values()).sort((a, b) => a.service_date.localeCompare(b.service_date));
   }
 }
