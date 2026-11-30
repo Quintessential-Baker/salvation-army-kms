@@ -30,7 +30,7 @@ import { renderSafety, showBlankSafetySheetModal, showManualSafetyEntryModal } f
 import { renderStorage } from './views/storage.js';
 import { renderChecklists } from './views/checklists.js';
 import { renderForecasting, destroyForecastChart } from './views/forecasting.js';
-import { renderRecords } from './views/records.js?v=1796053455283';
+import { renderRecords } from './views/records.js?v=1796055057989';
 import { renderReport } from './views/report.js';
 import { renderUsers } from './views/users.js';
 import {
@@ -6893,3 +6893,117 @@ document.addEventListener('click', (e) => {
     openBlindReconcileModal();
   }, true);
 })();
+
+// === KITCHEN_FREEZER_COOLER_IMPORT ===
+const KITCHEN_FREEZER_SHEET = [
+  {
+    "name": "Golden Nuggets",
+    "unit": "5 lb bag",
+    "qty": 3
+  },
+  {
+    "name": "Mozzarella Sticks",
+    "unit": "bag",
+    "qty": 1
+  },
+  {
+    "name": "Pork Tenderloin",
+    "unit": "each",
+    "qty": 3
+  },
+  {
+    "name": "Chicken Cordon Bleu",
+    "unit": "box",
+    "qty": 1
+  },
+  {
+    "name": "Breadsticks",
+    "unit": "box",
+    "qty": 0.5
+  },
+  {
+    "name": "Chicken Patty",
+    "unit": "bag",
+    "qty": 1
+  }
+];
+const KITCHEN_COOLER_SHEET = [
+  {
+    "name": "Cooked Turkey",
+    "unit": "each",
+    "qty": 5
+  },
+  {
+    "name": "Lemonade",
+    "unit": "cartons",
+    "qty": 50
+  },
+  {
+    "name": "Milk",
+    "unit": "cartons",
+    "qty": 25
+  },
+  {
+    "name": "Cottage Cheese",
+    "unit": "tub",
+    "qty": 1
+  },
+  {
+    "name": "Blueberries",
+    "unit": "tub",
+    "qty": 1
+  },
+  {
+    "name": "Shredded Cheddar",
+    "unit": "2.5 lb bag",
+    "qty": 0.5
+  },
+  {
+    "name": "Grated Parmesan",
+    "unit": "2.5 lb bag",
+    "qty": 1
+  },
+  {
+    "name": "Butter Cups",
+    "unit": "box",
+    "qty": 0.5
+  },
+  {
+    "name": "Creamer",
+    "unit": "box",
+    "qty": 0.5
+  },
+  {
+    "name": "Mayo",
+    "unit": "tub",
+    "qty": 0.75
+  },
+  {
+    "name": "Ranch",
+    "unit": "tub",
+    "qty": ""
+  },
+  {
+    "name": "Mild BBQ",
+    "unit": "tub",
+    "qty": 0.75
+  },
+  {
+    "name": "Mustard",
+    "unit": "tub",
+    "qty": 1
+  }
+];
+
+document.addEventListener('click', (e) => {
+  if (!e.target?.closest?.('#btn-load-freezer-cooler')) return;
+  if (!state.blindDraft) state.blindDraft = { zone: 'Kitchen Freezer', mode: 'blank30', blankRowsByZone: {} };
+  if (!state.blindDraft.blankRowsByZone) state.blindDraft.blankRowsByZone = {};
+  state.blindDraft.mode = 'blank30';
+  state.blindDraft.zone = 'Kitchen Freezer';
+  state.blindDraft.blankRowsByZone['Kitchen Freezer'] = KITCHEN_FREEZER_SHEET.map(r => ({ ...r }));
+  state.blindDraft.blankRowsByZone['Kitchen Cooler'] = KITCHEN_COOLER_SHEET.map(r => ({ ...r }));
+  if (typeof saveState === 'function') saveState();
+  if (typeof render === 'function') render();
+  if (typeof showToast === 'function') showToast('Loaded Kitchen Freezer (6) & Kitchen Cooler (13). Check Ranch qty, then click Review & Reconcile.');
+});
