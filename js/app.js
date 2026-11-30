@@ -5528,3 +5528,209 @@ setInterval(() => {
     }
   }
 }, 800);
+
+
+const LOGIN_ALERT_DISMISS_KEY = 'kms_login_alert_dismissed_v1';
+
+function getTodayDateKey() {
+  try {
+    return new Date().toISOString().slice(0, 10);
+  } catch (_) {
+    return 'today';
+  }
+}
+
+function getRoleRelevantAlerts() {
+  const user = getActiveSessionUser();
+  if (!user) return [];
+  const role = user.role;
+  const isMgr = role === 'MANAGER' || role === 'ADMIN';
+  const today = getTodayDateKey();
+  const dismissedMap = (() => {
+    try { return JSON.parse(localStorage.getItem(LOGIN_ALERT_DISMISS_KEY) || '{}'); } catch (_) { return {}; }
+  })();
+  const userDismissed = dismissedMap[user.key] || {};
+
+  const items = [];
+
+  // 1. Unacknowledged versioned policy/training modules (highest priority)
+  const unacked = getUnacknowledgedModulesForActiveUser();
+  unacked.forEach(m => {
+    items.push({
+      id: 'policy:' + m.id + ':' + (m.version || 'v1.0'),
+      kind: 'policy',
+      badge: 'REQUIRED UPDATE · ' + (m.version || 'v1.0'),
+      title: m.title,
+      body: m.body,
+      mustAck: true,
+      modId: m.id,
+      version: m.version || 'v1.0'
+    });
+  });
+
+  // 2. Announcements from state (filtered by role if targetRole is set)
+  try {
+    const anns = (typeof state !== 'undefined' && Array.isArray(state.announcements)) ? state.announcements : [];
+    anns.forEach(ann => {
+      const target = String(ann.targetRole || ann.target || 'ALL').toUpperCase();
+      const allowed = target === 'ALL' || target === role || (target === 'MANAGER' && isMgr);
+      if (!allowed) return;
+      const alertId = 'ann:' + (ann.id || ann.title);
+      if (userDismissed[alertId] === today) return;
+      items.push({
+        id: alertId,
+        kind: 'announcement',
+        badge: String(ann.priority || 'NOTICE').toUpperCase(),
+        title: ann.title || 'Kitchen Announcement',
+        body: ann.body || '',
+        mustAck: false
+      });
+    });
+  } catch (_) {}
+
+  // 3. Auto holiday & order announcements if available
+  try {
+    if (typeof getAutoHolidayAndOrderAnnouncements === 'function') {
+      const autoList = getAutoHolidayAndOrderAnnouncements(today) || [];
+      autoList.forEach((ann, idx) => {
+        const alertId = 'auto:' + (ann.id || idx);
+        if (userDismissed[alertId] === today) return;
+        items.push({
+          id: alertId,
+          kind: 'holiday',
+          badge: 'SCHEDULE / HOLIDAY',
+          title: ann.title || 'Schedule Notice',
+          body: ann.body || '',
+          mustAck: false
+        });
+      });
+    }
+  } catch (_) {}
+
+  // 4. Pending purchase orders for Managers & Admins
+  if (isMgr) {
+    try {
+      const pos = (typeof state !== 'undefined' && Array.isArray(state.purchaseOrders)) ? state.purchaseOrders : [];
+      const pendingPOs = pos.filter(p => p && p.status === 'requested');
+      if (pendingPOs.length) {
+        const poAlertId = 'pending-pos:' + pendingPOs.length + ':' + today;
+        if (userDismissed[poAlertId] !== today) {
+          items.push({
+            id: poAlertId,
+            kind: 'pending_po',
+            badge: 'PENDING PO APPROVAL',
+            title: pendingPOs.length + ' Purchase Request' + (pendingPOs.length === 1 ? '' : 's') + ' Awaiting Approval',
+            body: pendingPOs.map(p => (p.po_number || p.id || 'PO') + ' (' + (p.vendor || 'Vendor') + ')').join(', '),
+            mustAck: false
+          });
+        }
+      }
+    } catch (_) {}
+  }
+
+  return items;
+}
+
+function showRoleLoginBriefingPopup() {
+  const user = getActiveSessionUser();
+  if (!user) return;
+  if (document.getElementById('kms-role-briefing-modal')) return;
+  const alerts = getRoleRelevantAlerts();
+  if (!alerts.length) return;
+
+  const modal = document.createElement('div');
+  modal.id = 'kms-role-briefing-modal';
+  modal.className = 'fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4';
+  modal.innerHTML = `
+    <div class="bg-white text-slate-900 rounded-xl shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-5 space-y-4 border border-slate-200">
+      <div class="flex items-start justify-between gap-3 border-b pb-3">
+        <div>
+          <div class="text-xs font-extrabold uppercase tracking-wider text-[#b3122b]">${user.role} Shift &amp; Update Briefing</div>
+          <h2 class="text-lg font-extrabold text-[#1b365d]">Important Updates for ${user.name} (${alerts.length})</h2>
+        </div>
+        <button type="button" id="kms-close-briefing-modal" class="px-2.5 py-1 rounded text-xs font-bold bg-slate-100 hover:bg-slate-200">Close</button>
+      </div>
+      <div class="space-y-2.5">
+        ${alerts.map(item => `
+          <div class="p-3 rounded-lg border border-slate-200 bg-slate-50 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-bold text-sm text-[#1b365d]">${item.title}</div>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded ${item.mustAck ? 'bg-red-100 text-red-800' : 'bg-blue-100 text-blue-900'}">${item.badge}</span>
+            </div>
+            <p class="text-xs text-slate-700 leading-relaxed">${item.body}</p>
+            ${item.mustAck ? `
+              <label class="flex items-center gap-2 text-xs font-semibold pt-1 cursor-pointer">
+                <input type="checkbox" class="kms-briefing-ack-check" data-mod-id="${item.modId}" data-version="${item.version}" checked />
+                <span>Acknowledge &amp; log completion (${item.version})</span>
+              </label>
+            ` : ''}
+          </div>
+        `).join('')}
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2 border-t">
+        <button type="button" id="kms-confirm-briefing-modal" class="px-4 py-2 rounded-lg text-xs font-bold bg-[#1b365d] text-white">
+          Acknowledge &amp; Continue
+        </button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+
+  const dismissNonRequired = () => {
+    const today = getTodayDateKey();
+    let map = {};
+    try { map = JSON.parse(localStorage.getItem(LOGIN_ALERT_DISMISS_KEY) || '{}'); } catch (_) {}
+    map[user.key] = map[user.key] || {};
+    alerts.forEach(a => {
+      if (!a.mustAck) map[user.key][a.id] = today;
+    });
+    localStorage.setItem(LOGIN_ALERT_DISMISS_KEY, JSON.stringify(map));
+  };
+
+  document.getElementById('kms-close-briefing-modal')?.addEventListener('click', () => {
+    dismissNonRequired();
+    modal.remove();
+  });
+
+  document.getElementById('kms-confirm-briefing-modal')?.addEventListener('click', () => {
+    const ackChecks = [...modal.querySelectorAll('.kms-briefing-ack-check:checked')];
+    if (ackChecks.length) {
+      const cur = loadPolicyState();
+      cur.acksByUser[user.key] = cur.acksByUser[user.key] || {};
+      const nowIso = new Date().toISOString();
+      ackChecks.forEach(el => {
+        const modId = el.getAttribute('data-mod-id');
+        const version = el.getAttribute('data-version') || 'v1.0';
+        cur.acksByUser[user.key][modId] = version;
+        const mod = cur.modules.find(x => x.id === modId);
+        cur.completionLogs.unshift({
+          userKey: user.key,
+          userName: user.name,
+          role: user.role,
+          moduleId: modId,
+          moduleTitle: (mod && mod.title) || modId,
+          version,
+          completedAt: nowIso
+        });
+        if (typeof logActivity === 'function') {
+          try {
+            logActivity('TRAINING_ACK', `${user.name} (${user.role}) acknowledged "${(mod && mod.title) || modId}" [${version}]`);
+          } catch (_) {}
+        }
+      });
+      cur.completionLogs = cur.completionLogs.slice(0, 200);
+      savePolicyState(cur);
+      renderPolicyCompletionLogUI();
+    }
+    dismissNonRequired();
+    modal.remove();
+  });
+}
+
+setInterval(() => {
+  if (getActiveSessionUser() && !document.getElementById('kms-role-briefing-modal') && !document.getElementById('kms-version-policy-modal')) {
+    const items = getRoleRelevantAlerts();
+    if (items.length) {
+      showRoleLoginBriefingPopup();
+    }
+  }
+}, 1200);
