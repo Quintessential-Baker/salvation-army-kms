@@ -1,13 +1,4 @@
-// js/app.js — Main Router, Modals, Global Event Listeners & Boot Sequence
-
-import {
-  LOCATIONS, STOCK_UNITS, TEMP_CHECKS, CLEANING_TASKS, SHELF_PRESETS,
-  KITCHEN_UNITS, normStockUnit, cleanItemName, normalizeInventoryItem,
-  normUnit, formatKitchenFraction, localDateStr, addDays, dLabel,
-  parseFlexibleDate, allMonTueWedFriBetween, serviceDaysBetween,
-  isAnnouncementActiveToday, nowStamp, uid, esc, fmtNum,
-  showToast, openModal, closeModal, askConfirm
-, formatKitchenAmt } from './utils.js';
+// js/app.js?v=1796053455283'./utils.js';
 
 import {
   STORAGE_KEY, SUPABASE_URL, SUPABASE_ANON_KEY, WEAK_PINS,
@@ -39,7 +30,7 @@ import { renderSafety, showBlankSafetySheetModal, showManualSafetyEntryModal } f
 import { renderStorage } from './views/storage.js';
 import { renderChecklists } from './views/checklists.js';
 import { renderForecasting, destroyForecastChart } from './views/forecasting.js';
-import { renderRecords } from './views/records.js?v=1796053229518';
+import { renderRecords } from './views/records.js?v=1796053455283';
 import { renderReport } from './views/report.js';
 import { renderUsers } from './views/users.js';
 import {

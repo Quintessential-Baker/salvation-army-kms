@@ -8,7 +8,7 @@ function ensureBlankRows(draft, zone) {
   if (!draft.blankRowsByZone) draft.blankRowsByZone = {};
   if (!Array.isArray(draft.blankRowsByZone[zone]) || draft.blankRowsByZone[zone].length < 30) {
     const existing = Array.isArray(draft.blankRowsByZone[zone]) ? draft.blankRowsByZone[zone] : [];
-    draft.blankRowsByZone[zone] = Array.from({ length: Math.max(25, (blankRows && blankRows.length) || 25) }, (_, idx) => existing[idx] || { name: '', unit: '', qty: '' });
+    draft.blankRowsByZone[zone] = Array.from({ length: Math.max(25, existing.length) }, (_, idx) => existing[idx] || { name: '', unit: '', qty: '' });
   }
   return draft.blankRowsByZone[zone];
 }
