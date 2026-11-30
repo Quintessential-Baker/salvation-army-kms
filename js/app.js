@@ -326,6 +326,7 @@ function checkMandatoryModals() {
 }
 
 export function render() {
+  if (typeof state !== 'undefined' && state.activeTab !== 'help') { document.querySelectorAll('#kms-help-root, #kms-training-center, #kms-policy-update-controls, #butler-simple-help').forEach(el => el.remove()); }
   const lockEl = document.getElementById('lock-screen');
   if (lockEl && sessionPin) {
     lockEl.classList.add('hidden');
@@ -5427,7 +5428,70 @@ function showVersionedPolicyPopup(forceShowAll = false) {
     cur.completionLogs = cur.completionLogs.slice(0, 200);
     savePolicyState(cur);
     modal.remove();
-    renderPolicyCompletionLogUI();
+    renderRoleFilteredTrainingList();
+  renderPolicyCompletionLogUI();
+  });
+}
+
+
+function renderRoleFilteredTrainingList() {
+  const box = document.getElementById('kms-role-modules-list');
+  const sub = document.getElementById('kms-role-training-subtitle');
+  const mgrPanel = document.getElementById('kms-policy-update-controls');
+  if (!box) return;
+  const user = getActiveSessionUser() || { key: 'guest', name: 'Guest', role: 'VOLUNTEER' };
+  const role = user.role;
+  const isMgr = role === 'MANAGER' || role === 'ADMIN';
+  if (sub) sub.textContent = 'Signed in as ' + user.name + ' (' + role + ') — showing role-relevant training & policies.';
+  if (mgrPanel) mgrPanel.classList.toggle('hidden', !isMgr);
+
+  const data = loadPolicyState();
+  const acks = data.acksByUser[user.key] || {};
+  const visibleMods = data.modules.filter(m => {
+    const t = String(m.target || 'ALL').toUpperCase();
+    return t === 'ALL' || t === role || (t === 'MANAGER' && isMgr);
+  });
+
+  box.innerHTML = visibleMods.map(m => {
+    const ver = m.version || 'v1.0';
+    const done = acks[m.id] === ver;
+    return `
+      <div class="p-3 rounded-lg border border-[var(--line)] space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="font-bold text-[#1b365d]">${m.title}</div>
+          <span class="text-[11px] font-bold px-2 py-0.5 rounded ${done ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${ver} · ${done ? 'Acknowledged' : 'Pending'}</span>
+        </div>
+        <p class="opacity-85 leading-relaxed">${m.body}</p>
+        <div class="pt-1">
+          <button type="button" class="kms-ack-single-mod px-2.5 py-1 rounded text-[11px] font-bold bg-[#1b365d] text-white" data-ack-id="${m.id}" data-ack-ver="${ver}">
+            ${done ? 'Re-Acknowledge' : 'Acknowledge & Log'}
+          </button>
+        </div>
+      </div>`;
+  }).join('');
+
+  box.querySelectorAll('.kms-ack-single-mod').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const modId = btn.getAttribute('data-ack-id');
+      const ver = btn.getAttribute('data-ack-ver') || 'v1.0';
+      const cur = loadPolicyState();
+      cur.acksByUser[user.key] = cur.acksByUser[user.key] || {};
+      cur.acksByUser[user.key][modId] = ver;
+      const mod = cur.modules.find(x => x.id === modId);
+      cur.completionLogs.unshift({
+        userKey: user.key,
+        userName: user.name,
+        role: user.role,
+        moduleId: modId,
+        moduleTitle: (mod && mod.title) || modId,
+        version: ver,
+        completedAt: new Date().toISOString()
+      });
+      cur.completionLogs = cur.completionLogs.slice(0, 200);
+      savePolicyState(cur);
+      renderRoleFilteredTrainingList();
+      renderPolicyCompletionLogUI();
+    });
   });
 }
 

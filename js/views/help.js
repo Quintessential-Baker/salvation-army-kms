@@ -313,30 +313,8 @@ export function renderPageGuideBanner(tabId) {
   if (state.dismissedGuides && state.dismissedGuides[tabId]) return '';
   return `
 
-  <div id="kms-help-root" class="space-y-4">
-    <!-- Consolidated Help, Training & Support Hub -->
-    <div class="kms-card p-4 space-y-3 border-l-4 border-l-[#1b365d]">
-      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-3">
-        <div>
-          <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#b3122b]">The Salvation Army · Butler, PA</div>
-          <h2 class="text-base font-extrabold text-[#1b365d]">Kitchen Training, SOPs &amp; App Support</h2>
-          <p class="text-xs opacity-75">All onboarding modules, policy acknowledgments, kitchen SOPs, guided walkthroughs, and diagnostics in one place.</p>
-        </div>
-        <div class="flex flex-wrap gap-2">
-          <button type="button" id="btn-review-pending-policies" class="kms-btn-navy px-3 py-1.5 text-xs">Open Training / Policy Check</button>
-          <button type="button" onclick="document.getElementById('btn-start-tour')?.click()" class="kms-btn-alt px-3 py-1.5 text-xs">Start Guided Tour</button>
-        </div>
-      </div>
-
-      <!-- Section 1: Manager / Admin Policy & Training Update Publisher -->
-      <div id="kms-policy-update-controls" class="p-3.5 rounded-lg border border-[var(--line)] bg-slate-50/70 space-y-2.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#1b365d]">1. Training &amp; Policy Updates (Next-Login Popup + Completion Log)</h3>
-            <p class="text-xs opacity-75">Add a new policy/training module or bump the version so staff &amp; volunteers see it on their next login and have completion logged.</p>
-          </div>
-        </div>
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-2 text-xs">
+  <!-- Section 1: Manager / Admin Policy & Training Update Publisher -->
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-2 text-xs">
           <input id="tr-mod-title" type="text" placeholder="Module or Policy Title" class="kms-input text-xs" />
           <input id="tr-mod-version" type="text" value="v1.1" placeholder="Version (e.g., v1.1)" class="kms-input text-xs" />
           <select id="tr-mod-target" class="kms-input text-xs">
@@ -639,6 +617,56 @@ export function showDiagnosticModal() {
 }
 
 export function renderHelp(main) {
+  if (main && !main.querySelector('#kms-help-root')) { main.insertAdjacentHTML('afterbegin', `
+  <div id="kms-help-root" class="space-y-4">
+    <div class="kms-card p-4 space-y-4 border-l-4 border-l-[#1b365d]">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-3">
+        <div>
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#b3122b]">The Salvation Army · Butler, PA</div>
+          <h2 class="text-base font-extrabold text-[#1b365d]">Training, Policies &amp; Kitchen Help</h2>
+          <p id="kms-role-training-subtitle" class="text-xs opacity-75">Showing training and guidelines tailored to your account role.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" id="btn-review-pending-policies" class="kms-btn-navy px-3 py-1.5 text-xs">Open Training Popup</button>
+          <button type="button" onclick="document.getElementById('btn-start-tour')?.click()" class="kms-btn-alt px-3 py-1.5 text-xs">Guided Tour</button>
+        </div>
+      </div>
+
+      <!-- Role-Filtered Training & Policy Modules -->
+      <div class="space-y-2">
+        <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#1b365d]">Your Assigned Training &amp; Policies</h3>
+        <div id="kms-role-modules-list" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs"></div>
+      </div>
+
+      <!-- Manager / Admin Only: Create, Update & Retrain -->
+      <div id="kms-policy-update-controls" class="p-3.5 rounded-lg border border-[var(--line)] bg-slate-50/70 space-y-2.5 hidden">
+        <div>
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#1b365d]">Manage Training &amp; Policy Updates (Next-Login Popup)</h3>
+          <p class="text-xs opacity-75">Add or update a module with a new version so matching roles get prompted at next login and completion is logged.</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-2 text-xs">
+          <input id="tr-mod-title" type="text" placeholder="Module or Policy Title" class="kms-input text-xs" />
+          <input id="tr-mod-version" type="text" value="v1.1" placeholder="Version (e.g., v1.1)" class="kms-input text-xs" />
+          <select id="tr-mod-target" class="kms-input text-xs">
+            <option value="ALL">All Roles</option>
+            <option value="VOLUNTEER">Volunteers Only</option>
+            <option value="STAFF">Staff Only</option>
+            <option value="MANAGER">Managers &amp; Admins</option>
+          </select>
+          <input id="tr-mod-tag" type="text" value="Required Update" placeholder="Tag (e.g., Food Safety)" class="kms-input text-xs" />
+        </div>
+        <textarea id="tr-mod-body" rows="2" placeholder="Clear instructions for this module or policy..." class="kms-input w-full text-xs"></textarea>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" id="btn-publish-policy-update" class="kms-btn-navy px-3 py-1.5 text-xs">Save &amp; Prompt at Next Login</button>
+          <button type="button" id="btn-force-retrain-version" class="kms-btn-primary px-3 py-1.5 text-xs">Bump Version &amp; Retrain</button>
+        </div>
+        <div class="pt-2 border-t border-[var(--line)]">
+          <div class="text-xs font-bold text-[#1b365d] mb-1">Completion &amp; Acknowledgment Log</div>
+          <div id="kms-policy-completion-log" class="space-y-1 text-xs max-h-40 overflow-y-auto"></div>
+        </div>
+      </div>
+    </div>
+  </div>`); }
   const u = getActiveUser();
   const allowed = getAllowedTabs(u);
   const steps = getRoleTourSteps();
