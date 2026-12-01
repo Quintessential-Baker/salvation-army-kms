@@ -164,6 +164,195 @@ export function renderReport(main) {
     `• Compliance & Stewardship: ${safetyPct !== null ? safetyPct + '% HACCP temp pass rate (' + checks + ' checks)' : 'HACCP active'}, ${savedLeftovers} leftover container(s) safely reused via FIFO.`
   ].join('\\n');
 
+  
+  // === EXEC_SPEND_BREAKDOWN_TABLE ===
+  const spendBreakdownHtml = (() => {
+    const _showPrices = typeof canSeePrices !== 'undefined' ? canSeePrices : true;
+    if (!_showPrices) return '';
+
+    const _poDate = (p) => String(
+      p.received_date || p.approved_date || p.approved_at || p.requested_date || p.created_at || p.updated_at || ''
+    ).slice(0, 10);
+
+    const _poAmt = (p) => {
+      const vt = Number(p.verified_total || 0);
+      if (vt > 0) return vt;
+      const m = String(p.notes || '').match(/Verified Total:\s*\$([\d,]+(?:\.\d+)?)/i);
+      if (m) {
+        const parsed = parseFloat(m[1].replace(/,/g, ''));
+        if (parsed > 0) return parsed;
+      }
+      return (p.lines || []).reduce((sum, l) => {
+        const q = Number(l.received ?? l.qty ?? 0);
+        if (q <= 0) return sum;
+        let up = Number(l.unit_price || l.price || 0);
+        if (up <= 0 && !l.isFee) {
+          const it = (state.items || []).find(i => i.id === l.item_id);
+          if (it) {
+            const baseP = typeof getEffectiveUnitPrice === 'function' ? getEffectiveUnitPrice(it).price : Number(it.unit_price || 0);
+            up = baseP * Number(l.packQty || 1);
+          }
+        }
+        return sum + (q * up);
+      }, 0);
+    };
+
+    const _allPOs = (state.purchaseOrders || []).filter(p => p && inPeriod(_poDate(p)));
+    const _closedPOs = _allPOs.filter(p => p.status === 'closed');
+    const _placedPOs = _allPOs.filter(p => ['ordered', 'approved', 'APPROVED_ORDERED'].includes(p.status));
+    const _reqPOs = _allPOs.filter(p => p.status === 'requested');
+
+    const _closedTotal = _closedPOs.reduce((s, p) => s + _poAmt(p), 0);
+    const _placedTotal = _placedPOs.reduce((s, p) => s + _poAmt(p), 0);
+    const _reqTotal = _reqPOs.reduce((s, p) => s + _poAmt(p), 0);
+
+    const _directTxAmt = (purchasedRecvs || []).reduce((s, t) => {
+      if (Number(t.cost || 0) > 0) return s + Number(t.cost);
+      const it = (state.items || []).find(i => i.id === t.item_id);
+      const up = it ? (typeof getEffectiveUnitPrice === 'function' ? getEffectiveUnitPrice(it).price : Number(it.unit_price || 0)) : 0;
+      return s + (Number(t.qty || 0) * up);
+    }, 0);
+
+    const _plannedDays = (state.menuPlan || []).filter(m => m && m.status !== 'CLOSED' && inPeriod(m.service_date));
+    const _plannedMeals = _plannedDays.reduce((s, m) => s + Number(m.served_portions || m.planned_portions || 0), 0);
+    const _estServedSpend = Math.round(meals * 3.25 * 100) / 100;
+    const _estPlannedSpend = Math.round(_plannedMeals * 3.25 * 100) / 100;
+
+    const _committedPOs = [..._closedPOs, ..._placedPOs];
+    const _jbTotal = _committedPOs.filter(p => /jordan/i.test(String(p.vendor || ''))).reduce((s, p) => s + _poAmt(p), 0);
+    const _mdTotal = _committedPOs.filter(p => /marb/i.test(String(p.vendor || ''))).reduce((s, p) => s + _poAmt(p), 0);
+
+    const _rows = [];
+
+    _closedPOs.forEach(p => {
+      const amt = _poAmt(p);
+      const ref = (p.po_number || p.id || 'PO') + (p.vendor_conf ? ' · Inv #' + p.vendor_conf : '');
+      _rows.push(
+        '<tr>' +
+          '<td class="py-1.5 px-2.5 whitespace-nowrap">' + esc(_poDate(p) || '—') + '</td>' +
+          '<td class="py-1.5 px-2.5 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-900">CLOSED INVOICE</span></td>' +
+          '<td class="py-1.5 px-2.5 font-semibold">' + esc(p.vendor || 'Vendor') + ' <span class="opacity-70 font-normal">(' + esc(ref) + ')</span></td>' +
+          '<td class="py-1.5 px-2.5 opacity-80">' + (p.lines || []).length + ' line(s) verified &amp; checked in</td>' +
+          '<td class="py-1.5 px-2.5 text-right font-bold">$' + amt.toFixed(2) + '</td>' +
+        '</tr>'
+      );
+    });
+
+    _placedPOs.forEach(p => {
+      const amt = _poAmt(p);
+      _rows.push(
+        '<tr>' +
+          '<td class="py-1.5 px-2.5 whitespace-nowrap">' + esc(_poDate(p) || '—') + '</td>' +
+          '<td class="py-1.5 px-2.5 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-900">PLACED PO</span></td>' +
+          '<td class="py-1.5 px-2.5 font-semibold">' + esc(p.vendor || 'Vendor') + ' <span class="opacity-70 font-normal">(' + esc(p.po_number || p.id || 'PO') + ')</span></td>' +
+          '<td class="py-1.5 px-2.5 opacity-80">' + (p.lines || []).length + ' line(s) awaiting delivery check-in</td>' +
+          '<td class="py-1.5 px-2.5 text-right font-bold">$' + amt.toFixed(2) + '</td>' +
+        '</tr>'
+      );
+    });
+
+    _reqPOs.forEach(p => {
+      const amt = _poAmt(p);
+      _rows.push(
+        '<tr class="opacity-80">' +
+          '<td class="py-1.5 px-2.5 whitespace-nowrap">' + esc(_poDate(p) || '—') + '</td>' +
+          '<td class="py-1.5 px-2.5 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900">PENDING REQUEST</span></td>' +
+          '<td class="py-1.5 px-2.5 font-semibold">' + esc(p.vendor || 'Vendor') + ' <span class="opacity-70 font-normal">(' + esc(p.po_number || p.id || 'PO') + ')</span></td>' +
+          '<td class="py-1.5 px-2.5 opacity-80">' + (p.lines || []).length + ' line(s) awaiting approval (not in total)</td>' +
+          '<td class="py-1.5 px-2.5 text-right font-semibold">$' + amt.toFixed(2) + '</td>' +
+        '</tr>'
+      );
+    });
+
+    if (_closedPOs.length === 0 && _directTxAmt > 0) {
+      _rows.push(
+        '<tr>' +
+          '<td class="py-1.5 px-2.5 whitespace-nowrap">' + esc(startStr) + '</td>' +
+          '<td class="py-1.5 px-2.5 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-200 text-slate-900">DIRECT RECEIPT</span></td>' +
+          '<td class="py-1.5 px-2.5 font-semibold">Direct Vendor Check-Ins</td>' +
+          '<td class="py-1.5 px-2.5 opacity-80">' + (purchasedRecvs || []).length + ' purchased receipt line(s)</td>' +
+          '<td class="py-1.5 px-2.5 text-right font-bold">$' + _directTxAmt.toFixed(2) + '</td>' +
+        '</tr>'
+      );
+    }
+
+    _rows.push(
+      '<tr class="bg-slate-50/80">' +
+        '<td class="py-1.5 px-2.5 whitespace-nowrap">' + esc(periodLabel) + '</td>' +
+        '<td class="py-1.5 px-2.5 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-900">EST. MEAL SPEND</span></td>' +
+        '<td class="py-1.5 px-2.5 font-semibold">Served Meals Benchmark</td>' +
+        '<td class="py-1.5 px-2.5 opacity-80">' + meals.toLocaleString() + ' served meal(s) across ' + servedDays.length + ' open day(s) &times; $3.25/meal</td>' +
+        '<td class="py-1.5 px-2.5 text-right font-bold">$' + _estServedSpend.toFixed(2) + '</td>' +
+      '</tr>'
+    );
+
+    if (_plannedMeals > meals) {
+      _rows.push(
+        '<tr class="bg-slate-50/50">' +
+          '<td class="py-1.5 px-2.5 whitespace-nowrap">' + esc(periodLabel) + '</td>' +
+          '<td class="py-1.5 px-2.5 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-200 text-slate-800">PLANNED BUDGET</span></td>' +
+          '<td class="py-1.5 px-2.5 font-semibold">Scheduled Menu Benchmark</td>' +
+          '<td class="py-1.5 px-2.5 opacity-80">' + _plannedMeals.toLocaleString() + ' planned meal(s) across ' + _plannedDays.length + ' scheduled day(s) &times; $3.25/meal</td>' +
+          '<td class="py-1.5 px-2.5 text-right font-semibold">$' + _estPlannedSpend.toFixed(2) + '</td>' +
+        '</tr>'
+      );
+    }
+
+    const _actualPlusPlaced = (_closedTotal > 0 ? _closedTotal : _directTxAmt) + _placedTotal;
+
+    return (
+      '<div class="kms-card p-4 space-y-3 print-keep">' +
+        '<div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-1.5">' +
+          '<h3 class="text-sm font-extrabold uppercase tracking-wider text-[#1b365d]">4. Spend Breakdown: Closed Invoices, Placed POs &amp; Estimated Meal Spend</h3>' +
+          '<span class="text-xs opacity-75">JB: <strong>$' + _jbTotal.toFixed(2) + '</strong> &bull; MD: <strong>$' + _mdTotal.toFixed(2) + '</strong>' + (_reqPOs.length ? ' &bull; Pending Requests: $' + _reqTotal.toFixed(2) : '') + '</span>' +
+        '</div>' +
+        '<div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">' +
+          '<div class="p-2.5 rounded-lg border border-[var(--line)] bg-emerald-50/40">' +
+            '<div class="font-bold uppercase text-[10px] opacity-70">Closed Invoices</div>' +
+            '<div class="text-base font-black text-emerald-800 mt-0.5">$' + _closedTotal.toFixed(2) + '</div>' +
+            '<div class="opacity-75">' + _closedPOs.length + ' verified invoice(s)</div>' +
+          '</div>' +
+          '<div class="p-2.5 rounded-lg border border-[var(--line)] bg-blue-50/40">' +
+            '<div class="font-bold uppercase text-[10px] opacity-70">Placed / Open POs</div>' +
+            '<div class="text-base font-black text-[#1b365d] mt-0.5">$' + _placedTotal.toFixed(2) + '</div>' +
+            '<div class="opacity-75">' + _placedPOs.length + ' awaiting delivery</div>' +
+          '</div>' +
+          '<div class="p-2.5 rounded-lg border border-[var(--line)] bg-slate-50">' +
+            '<div class="font-bold uppercase text-[10px] opacity-70">Direct Check-Ins</div>' +
+            '<div class="text-base font-black mt-0.5">$' + _directTxAmt.toFixed(2) + '</div>' +
+            '<div class="opacity-75">' + (purchasedRecvs || []).length + ' receipt(s) &bull; ' + (donatedRecvs || []).length + ' donated</div>' +
+          '</div>' +
+          '<div class="p-2.5 rounded-lg border border-[var(--line)] bg-red-50/40">' +
+            '<div class="font-bold uppercase text-[10px] opacity-70">Est. Meal Spend ($3.25)</div>' +
+            '<div class="text-base font-black text-[#b3122b] mt-0.5">$' + (_estServedSpend > 0 ? _estServedSpend : _estPlannedSpend).toFixed(2) + '</div>' +
+            '<div class="opacity-75">' + (_estServedSpend > 0 ? meals.toLocaleString() + ' served' : _plannedMeals.toLocaleString() + ' planned') + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="overflow-x-auto border border-[var(--line)] rounded-lg">' +
+          '<table id="exec-report-spend-table" class="w-full text-left border-collapse text-xs">' +
+            '<thead>' +
+              '<tr class="bg-[#1b365d] text-white uppercase text-[10px]">' +
+                '<th class="py-1.5 px-2.5">Date / Period</th>' +
+                '<th class="py-1.5 px-2.5">Status / Type</th>' +
+                '<th class="py-1.5 px-2.5">Vendor / Reference</th>' +
+                '<th class="py-1.5 px-2.5">Details</th>' +
+                '<th class="py-1.5 px-2.5 text-right">Amount</th>' +
+              '</tr>' +
+            '</thead>' +
+            '<tbody class="divide-y divide-[var(--line)]">' + _rows.join('') + '</tbody>' +
+            '<tfoot>' +
+              '<tr class="bg-slate-100 font-extrabold border-t-2 border-[#1b365d]">' +
+                '<td colspan="4" class="py-2 px-2.5 text-[#1b365d]">Total Verified Invoices &amp; Placed PO Commitments (' + esc(periodLabel) + ')</td>' +
+                '<td class="py-2 px-2.5 text-right text-[#1b365d]">$' + _actualPlusPlaced.toFixed(2) + '</td>' +
+              '</tr>' +
+            '</tfoot>' +
+          '</table>' +
+        '</div>' +
+      '</div>'
+    );
+  })();
+  // === END_EXEC_SPEND_BREAKDOWN_TABLE ===
+
   main.innerHTML = `
     <div id="exec-report-root" class="exec-report-root space-y-4">
       <!-- SA Executive Header Banner -->
@@ -269,9 +458,11 @@ export function renderReport(main) {
         </div>
       </div>
 
-      <!-- Priority Restock & In-Kind Donation Needs -->
+      ${spendBreakdownHtml}
+
+  <!-- Priority Restock & In-Kind Donation Needs -->
       <div class="kms-card p-4 space-y-2 print-keep">
-        <h3 class="text-sm font-extrabold uppercase tracking-wider text-[#1b365d] border-b border-[var(--line)] pb-1.5">4. Priority Restock &amp; In-Kind Donation Needs (${lowItems.length} Items Below Par)</h3>
+        <h3 class="text-sm font-extrabold uppercase tracking-wider text-[#1b365d] border-b border-[var(--line)] pb-1.5">5. Priority Restock &amp; In-Kind Donation Needs (${lowItems.length} Items Below Par)</h3>
         ${!lowItems.length ? '<p class="text-xs opacity-70">All active items are at or above Par Level.</p>' : `
           <div class="overflow-x-auto border border-[var(--line)] rounded-lg">
             <table class="w-full text-left border-collapse text-xs">

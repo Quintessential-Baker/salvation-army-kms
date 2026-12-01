@@ -32,7 +32,7 @@ import { renderStorage } from './views/storage.js';
 import { renderChecklists } from './views/checklists.js';
 import { renderForecasting, destroyForecastChart } from './views/forecasting.js';
 import { renderRecords } from './views/records.js?v=1796055294437';
-import { renderReport } from './views/report.js?v=1796112006350';
+import { renderReport } from './views/report.js?v=1796112302816';
 import { renderUsers } from './views/users.js';
 import {
   renderHelp, renderPageGuideBanner, tourState, getRoleTourSteps,
@@ -6573,6 +6573,15 @@ document.addEventListener('click', (e) => {
         lines.push(['Metric', texts[0], texts.slice(1).join(' | ')]);
       }
     });
+    const spendTbl = root.querySelector('#exec-report-spend-table');
+    if (spendTbl) {
+      lines.push([]);
+      lines.push(['Spend Breakdown', 'Status / Type', 'Vendor / Reference', 'Details', 'Amount']);
+      spendTbl.querySelectorAll('tbody tr, tfoot tr').forEach(tr => {
+        const cols = [...tr.querySelectorAll('td')].map(td => td.textContent.trim());
+        if (cols.length) lines.push(cols);
+      });
+    }
     const brief = (root.querySelector('textarea')?.value || root.querySelector('.print-only-brief')?.textContent || '').trim();
     if (brief) {
       lines.push([]);
