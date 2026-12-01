@@ -32,7 +32,7 @@ import { renderStorage } from './views/storage.js';
 import { renderChecklists } from './views/checklists.js';
 import { renderForecasting, destroyForecastChart } from './views/forecasting.js';
 import { renderRecords } from './views/records.js?v=1796055294437';
-import { renderReport } from './views/report.js?v=1796111670895';
+import { renderReport } from './views/report.js?v=1796112006350';
 import { renderUsers } from './views/users.js';
 import {
   renderHelp, renderPageGuideBanner, tourState, getRoleTourSteps,

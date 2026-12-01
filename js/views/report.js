@@ -44,11 +44,56 @@ export function renderReport(main) {
   const recvs = state.transactions.filter(t => t.tx_type === 'RECEIVE' && inPeriod(t.tx_date));
   const donatedRecvs = recvs.filter(t => /donat|food bank/i.test(t.source || ''));
   const purchasedRecvs = recvs.filter(t => !/donat|food bank/i.test(t.source || ''));
-  const closedPeriodPOs = (state.purchaseOrders || []).filter(p => p.status === "closed" && inPeriod(p.created_at || p.approved_at)); const jbSpend = closedPeriodPOs.filter(p => /jordan/i.test(p.vendor)).reduce((s, p) => s + Number(p.verified_total || 0), 0); const mdSpend = closedPeriodPOs.filter(p => /marberger/i.test(p.vendor)).reduce((s, p) => s + Number(p.verified_total || 0), 0); const poSpend = closedPeriodPOs.reduce((s, p) => s + Number(p.verified_total || 0), 0); const spend = poSpend > 0 ? poSpend : purchasedRecvs.reduce((s, t) => {
+  const getPoPeriodDate = (p) => String(
+    p.received_date || p.approved_date || p.approved_at || p.requested_date || p.created_at || p.updated_at || ''
+  ).slice(0, 10);
+
+  const calcPoTotal = (p) => {
+    const vt = Number(p.verified_total || 0);
+    if (vt > 0) return vt;
+    const noteMatch = String(p.notes || '').match(/Verified Total:\s*\$([\d,]+(?:\.\d+)?)/i);
+    if (noteMatch) {
+      const parsed = parseFloat(noteMatch[1].replace(/,/g, ''));
+      if (parsed > 0) return parsed;
+    }
+    return (p.lines || []).reduce((ls, l) => {
+      const q = Number(l.received ?? l.qty ?? 0);
+      if (q <= 0) return ls;
+      let up = Number(l.unit_price || l.price || 0);
+      if (up <= 0 && !l.isFee) {
+        const it = state.items.find(i => i.id === l.item_id);
+        if (it) up = getEffectiveUnitPrice(it).price * Number(l.packQty || 1);
+      }
+      return ls + (q * up);
+    }, 0);
+  };
+
+  const closedPeriodPOs = (state.purchaseOrders || []).filter(p => p && p.status === 'closed' && inPeriod(getPoPeriodDate(p)));
+  const orderedPeriodPOs = (state.purchaseOrders || []).filter(p => p && ['ordered', 'approved', 'APPROVED_ORDERED'].includes(p.status) && inPeriod(getPoPeriodDate(p)));
+
+  const poSpend = closedPeriodPOs.reduce((s, p) => s + calcPoTotal(p), 0);
+  const orderedSpend = orderedPeriodPOs.reduce((s, p) => s + calcPoTotal(p), 0);
+
+  const txLineSpend = (t) => {
+    if (Number(t.cost || 0) > 0) return Number(t.cost);
     const item = state.items.find(i => i.id === t.item_id);
-    const unitP = Number(t.cost || (item ? getEffectiveUnitPrice(item).price : 0) || 0);
-    return s + (t.cost ? Number(t.cost) : (Number(t.qty || 0) * unitP));
-  }, 0);
+    const unitP = item ? getEffectiveUnitPrice(item).price : 0;
+    return Number(t.qty || 0) * unitP;
+  };
+  const txSpend = purchasedRecvs.reduce((s, t) => s + txLineSpend(t), 0);
+
+  const spend = poSpend > 0 ? poSpend : (txSpend > 0 ? txSpend : orderedSpend);
+
+  const sumVendorPOs = (list, rx) => list.filter(p => rx.test(String(p.vendor || ''))).reduce((s, p) => s + calcPoTotal(p), 0);
+  const sumVendorTx = (rx) => purchasedRecvs.filter(t => rx.test(String(t.source || ''))).reduce((s, t) => s + txLineSpend(t), 0);
+
+  const jbSpend = poSpend > 0
+    ? sumVendorPOs(closedPeriodPOs, /jordan/i)
+    : (txSpend > 0 ? sumVendorTx(/jordan/i) : sumVendorPOs(orderedPeriodPOs, /jordan/i));
+  const mdSpend = poSpend > 0
+    ? sumVendorPOs(closedPeriodPOs, /marb/i)
+    : (txSpend > 0 ? sumVendorTx(/marb/i) : sumVendorPOs(orderedPeriodPOs, /marb/i));
+
   const costPerMeal = meals > 0 && spend > 0 ? (spend / meals) : 0;
 
   const waste = state.transactions.filter(t => t.tx_type === 'WASTE' && inPeriod(t.tx_date)); const wasteDollars = waste.reduce((s, t) => s + Number(t.cost_impact || 0), 0);
@@ -123,21 +168,22 @@ export function renderReport(main) {
     <div id="exec-report-root" class="exec-report-root space-y-4">
       <!-- SA Executive Header Banner -->
       <div class="rounded-xl border-2 border-[#1b365d] overflow-hidden shadow-sm">
-        <div class="sa-hero-banner px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+        <div class="sa-hero-banner px-4 py-3 flex flex-col md:flex-row md:items-center md:justify-between items-center justify-between gap-3 shadow-sm">
           <div class="flex items-center gap-3">
             <div class="w-10 h-10 rounded-lg bg-[#b3122b] text-white flex items-center justify-center font-black text-base shadow shrink-0">SA</div>
             <div>
               <div class="text-[10px] font-bold uppercase tracking-widest text-amber-300">The Salvation Army &bull; Butler Worship &amp; Service Center &bull; Management Report</div>
-              <h2 class="text-base sm:text-lg font-black tracking-tight">Executive, Funding &amp; Donation Report — ${esc(periodLabel)}</h2>
+              <h2 class="text-base sm:text-lg font-black tracking-tight">Executive, Funding &amp; Donation Report</h2>
+          <div class="text-xs font-bold text-[#b3122b] mt-0.5">${esc(periodLabel)}</div>
             </div>
           </div>
-          <div class="flex flex-wrap items-center gap-1.5 no-print">
+          <div class="shrink-0 flex flex-wrap items-center gap-1.5 no-print">
             <button type="button" id="btn-copy-funding-brief" class="no-print px-3 py-1.5 rounded-lg bg-[#b3122b] hover:bg-[#910d22] text-white text-xs font-bold">Copy Funding Brief</button>
             <button type="button" id="btn-export-exec-csv" class="no-print px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold">Export CSV</button>
             <button type="button" id="btn-print-exec-report" onclick="document.body.classList.remove('printing-modal');" class="no-print px-3.5 py-1.5 rounded-lg bg-white text-[#1b365d] text-xs font-extrabold shadow hover:bg-slate-100">Print Report (Letter)</button>
           </div>
         </div>
-        <div class="p-3 kms-card rounded-none border-0 flex flex-wrap items-center justify-between gap-2 text-xs no-print">
+        <div class="p-3 kms-card rounded-none border-0 flex flex-col gap-2 gap-2 text-xs no-print">
           <span class="opacity-80">313 West Cunningham St., Butler, PA &bull; Community Meals Program &bull; Generated ${esc(today)}</span>
           <div class="flex flex-wrap items-center gap-1.5 no-print">
             ${[['month', 'By Month'], ['30d', 'Last 30 Days'], ['90d', 'Last 90 Days'], ['ytd', 'Year-to-Date'], ['365d', 'Last 12 Months']].map(([k, lbl]) => `
