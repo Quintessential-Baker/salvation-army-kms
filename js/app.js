@@ -1,3 +1,4 @@
+import { mergeDecemberMenuAndRecipes } from './december_menu_import.js?v=1796109834620';
 import {localDateStr, closeModal, LOCATIONS, TEMP_CHECKS, CLEANING_TASKS, STOCK_UNITS, normStockUnit, cleanItemName, addDays, dLabel, parseFlexibleDate, nowStamp, uid, esc, normUnit, formatKitchenFraction, formatKitchenAmt, isAnnouncementActiveToday, showToast, openModal, askConfirm } from './utils.js';
 // js/app.js?v=1796053455283'./utils.js';
 
