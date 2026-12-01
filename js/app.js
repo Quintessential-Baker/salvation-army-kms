@@ -1,4 +1,4 @@
-import { mergeDecemberMenuAndRecipes } from './december_menu_import.js?v=1796109834620';
+import { mergeDecemberMenuAndRecipes } from './december_menu_import.js?v=1796134491224';
 import {localDateStr, closeModal, LOCATIONS, TEMP_CHECKS, CLEANING_TASKS, STOCK_UNITS, normStockUnit, cleanItemName, addDays, dLabel, parseFlexibleDate, nowStamp, uid, esc, normUnit, formatKitchenFraction, formatKitchenAmt, isAnnouncementActiveToday, showToast, openModal, askConfirm } from './utils.js';
 // js/app.js?v=1796053455283'./utils.js';
 
@@ -6518,7 +6518,7 @@ document.addEventListener('click', (e) => {
       if (typeof state !== 'undefined' && mergeDecemberMenuAndRecipes(state, client)) {
         if (typeof saveState === 'function') saveState();
         if (typeof render === 'function') render();
-        if (typeof showToast === 'function') showToast('December 2026 Menu & 11 Recipes (40 portions) synced!');
+        if (typeof showToast === 'function') showToast('Updated December 2026 Menu & 40-Portion Recipes synced!');
       }
     } catch (err) {
       console.warn('December menu sync skipped:', err);
