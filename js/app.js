@@ -6509,3 +6509,19 @@ document.addEventListener('click', (e) => {
     openBlindReconcileModal();
   }, true);
 })();
+// === AUTO_MERGE_DECEMBER_2026 ===
+(function syncDecember2026AfterCloud() {
+  const runSync = () => {
+    try {
+      const client = typeof sbClient !== 'undefined' ? sbClient : null;
+      if (typeof state !== 'undefined' && mergeDecemberMenuAndRecipes(state, client)) {
+        if (typeof saveState === 'function') saveState();
+        if (typeof render === 'function') render();
+        if (typeof showToast === 'function') showToast('December 2026 Menu & 11 Recipes (40 portions) synced!');
+      }
+    } catch (err) {
+      console.warn('December menu sync skipped:', err);
+    }
+  };
+  [1000, 3000, 6000].forEach(ms => setTimeout(runSync, ms));
+})();

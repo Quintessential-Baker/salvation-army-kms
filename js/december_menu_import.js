@@ -281,14 +281,27 @@ export const DECEMBER_MENU_ENTRIES = [
   { id: 'mp-dec-18', service_date: '2026-12-18', recipe_id: 'rec-dec-holiday-roast-chicken', custom_title: 'Holiday Meal: Roast Whole Chickens with Chicken Gravy', sides: 'Scalloped Potatoes & Biscuits · Green Beans & Cranberry Sauce · Chocolate Pudding', planned_portions: 40, circumstance: 'Holiday Meal' }
 ];
 
-export function mergeDecemberMenuAndRecipes(state) {
+export function mergeDecemberMenuAndRecipes(state, sbClient) {
   if (!state) return false;
-  if (state._decImportVersion === DECEMBER_IMPORT_VERSION) return false;
-
   state.recipes = Array.isArray(state.recipes) ? state.recipes : [];
   state.menuPlan = Array.isArray(state.menuPlan) ? state.menuPlan : [];
-  const items = Array.isArray(state.items) ? state.items.filter(i => !i.discontinued) : [];
 
+  // Check actual data instead of a one-time flag (handles Supabase refreshFromCloud race)
+  const dec1 = state.menuPlan.find(m => m.service_date === '2026-12-01');
+  const dec18 = state.menuPlan.find(m => m.service_date === '2026-12-18');
+  const rec1 = state.recipes.find(r => r.id === 'rec-dec-beef-stew');
+  const decDates = new Set(DECEMBER_MENU_ENTRIES.map(e => e.service_date));
+  const hasDupes = DECEMBER_MENU_ENTRIES.some(e => state.menuPlan.filter(m => m.service_date === e.service_date).length > 1);
+  if (
+    !hasDupes &&
+    dec1 && dec1.recipe_id === 'rec-dec-beef-stew' && Number(dec1.planned_portions) === 40 &&
+    dec18 && dec18.recipe_id === 'rec-dec-holiday-roast-chicken' && Number(dec18.planned_portions) === 40 &&
+    rec1 && Number(rec1.base_servings) === 40
+  ) {
+    return false;
+  }
+
+  const items = Array.isArray(state.items) ? state.items.filter(i => !i.discontinued) : [];
   const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const findItemId = (ingName) => {
     const k = norm(ingName);
@@ -329,17 +342,23 @@ export function mergeDecemberMenuAndRecipes(state) {
     else state.recipes.push(recObj);
   });
 
+  const dupeIdsToDelete = [];
   DECEMBER_MENU_ENTRIES.forEach(entry => {
-    const idx = state.menuPlan.findIndex(m => m.service_date === entry.service_date);
-    if (idx >= 0) {
-      state.menuPlan[idx] = {
-        ...state.menuPlan[idx],
-        recipe_id: entry.recipe_id,
-        custom_title: entry.custom_title,
-        planned_portions: entry.planned_portions,
-        circumstance: entry.circumstance,
-        note: entry.sides
-      };
+    const matches = state.menuPlan.filter(m => m.service_date === entry.service_date);
+    if (matches.length) {
+      // Keep first existing row ID so Supabase upsert overwrites it cleanly
+      const primary = matches[0];
+      primary.recipe_id = entry.recipe_id;
+      primary.custom_title = entry.custom_title;
+      primary.menu_type = 'RECIPE';
+      primary.planned_portions = entry.planned_portions;
+      primary.circumstance = entry.circumstance;
+      primary.note = entry.sides;
+      if (primary.status !== 'SERVED') primary.status = 'PLANNED';
+      // Mark any extra duplicate rows for the same date for removal
+      for (let i = 1; i < matches.length; i++) {
+        dupeIdsToDelete.push(matches[i].id);
+      }
     } else {
       state.menuPlan.push({
         id: entry.id,
@@ -357,8 +376,15 @@ export function mergeDecemberMenuAndRecipes(state) {
     }
   });
 
+  if (dupeIdsToDelete.length) {
+    const delSet = new Set(dupeIdsToDelete);
+    state.menuPlan = state.menuPlan.filter(m => !delSet.has(m.id));
+    if (sbClient) {
+      try { sbClient.from('kms_menu_plan').delete().in('id', dupeIdsToDelete); } catch (_) {}
+    }
+  }
+
   state.recipeScale = 40;
-  state._decImportVersion = DECEMBER_IMPORT_VERSION;
   state.menuPlan.sort((a, b) => String(a.service_date || '').localeCompare(String(b.service_date || '')));
   return true;
 }
