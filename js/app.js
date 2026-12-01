@@ -24,7 +24,7 @@ import { renderStock } from './views/stock.js';
 import { renderOrders } from './views/orders.js';
 import { VENDOR_CATALOG, getCatalogMetaForItem, getEffectiveUnitPrice, committedAndNetAvailable } from './state.js';
 import { renderReceive, showDonationTaxReceiptModal } from './views/receive.js';
-import { renderMenu, showMenuPrintSuiteModal, showBulkMenuModal } from './views/menu.js';
+import { renderMenu, showMenuPrintSuiteModal, showBulkMenuModal } from './views/menu.js?v=1796132236762';
 import { renderPrep } from './views/prep.js';
 import { renderRecipes, COMMUNITY_KITCHEN_STARTERS } from './views/recipes.js';
 import { renderSafety, showBlankSafetySheetModal, showManualSafetyEntryModal } from './views/safety.js';
@@ -6666,4 +6666,24 @@ document.addEventListener('click', (e) => {
       if (typeof render === 'function') render();
     }
   }, true);
+})();
+
+// === AUTO_MIDNIGHT_DATE_REFRESH ===
+(function watchDateRollover() {
+  if (window.__kmsDateWatcher) return;
+  window.__kmsDateWatcher = true;
+  let lastSeenDate = typeof localDateStr === 'function' ? localDateStr() : new Date().toISOString().slice(0, 10);
+  setInterval(() => {
+    const nowDate = typeof localDateStr === 'function' ? localDateStr() : new Date().toISOString().slice(0, 10);
+    if (nowDate !== lastSeenDate) {
+      lastSeenDate = nowDate;
+      if (typeof state !== 'undefined' && state) {
+        state.selectedSheetDate = null;
+        if (!state.reportRange || state.reportRange === 'month') {
+          state.reportMonth = nowDate.slice(0, 7);
+        }
+      }
+      if (typeof render === 'function') render();
+    }
+  }, 60000);
 })();

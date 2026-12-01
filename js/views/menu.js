@@ -460,7 +460,7 @@ export function renderMenu(main) {
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="font-bold opacity-70">Show Dates:</span>
             <button type="button" data-menu-range="past30" class="px-2.5 py-1 rounded-lg border font-semibold ${viewRange === 'past30' ? 'bg-[#1b365d] text-white border-[#1b365d]' : 'border-[var(--line)]'}">Past 30 Days + Upcoming</button>
-            <button type="button" data-menu-range="standard" class="px-2.5 py-1 rounded-lg border font-semibold ${viewRange === 'standard' ? 'bg-[#1b365d] text-white border-[#1b365d]' : 'border-[var(--line)]'}">This Week &amp; Next 4 Weeks</button>
+            <button type="button" data-menu-range="standard" class="px-2.5 py-1 rounded-lg border font-semibold ${viewRange === 'standard' ? 'bg-[#1b365d] text-white border-[#1b365d]' : 'border-[var(--line)]'}">Today &amp; Next 4 Weeks</button>
             <button type="button" data-menu-range="next60" class="px-2.5 py-1 rounded-lg border font-semibold ${viewRange === 'next60' ? 'bg-[#1b365d] text-white border-[#1b365d]' : 'border-[var(--line)]'}">Next 60 Days</button>
           </div>
           ${isMgr ? `
@@ -482,7 +482,7 @@ export function renderMenu(main) {
           return `
             <div class="kms-card p-3 flex flex-wrap items-center justify-between gap-2 menu-day-card">
               <div class="space-y-1 flex-1 min-w-[220px]">
-                <div class="font-bold text-sm">${dLabel(ds)} ${ds === today ? '<span class="tag tag-OK">TODAY</span>' : ''} ${hol ? `<span class="tag tag-OUT">${esc(hol)}</span>` : ''} ${mp.custom_title && !mp.recipe_id ? `<span class="opacity-80 font-normal text-xs">— ${esc(mp.custom_title)}</span>` : ''}</div>
+                <div class="font-bold text-sm">${dLabel(ds)}${ds === localDateStr() ? ' <span class="kms-today-pill ml-1.5 px-2 py-0.5 rounded-full bg-[#b3122b] text-white text-[10px] font-extrabold uppercase tracking-wider align-middle">Today</span>' : ''} ${ds === today ? '<span class="tag tag-OK">TODAY</span>' : ''} ${hol ? `<span class="tag tag-OUT">${esc(hol)}</span>` : ''} ${mp.custom_title && !mp.recipe_id ? `<span class="opacity-80 font-normal text-xs">— ${esc(mp.custom_title)}</span>` : ''}</div>
                 <div class="flex flex-wrap items-center gap-2 text-xs">
                   <select data-menu-rec="${ds}" ${!isMgr ? 'disabled' : ''} class="kms-input text-xs">
                     <option value="">Choose recipe...</option>
