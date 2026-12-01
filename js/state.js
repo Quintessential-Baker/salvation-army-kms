@@ -988,7 +988,7 @@ export async function syncToSupabase() {
         id: c.id, freq: c.freq, category: c.category, title: c.title, done: !!c.done,
         done_by: c.done_by || '', done_at: c.done_at || '', priority_carryover: !!c.priority_carryover
       })), { onConflict: 'id' }),
-      sbClient.from('kms_users').upsert(state.users.map(u => ({
+      sbClient.from('kms_users').upsert((state.users || []).filter(u => u && !(state._deletedUserIds || []).includes(String(u.id))) /* __filteredUsersForSync */.map(u => ({
         id: u.id, name: u.name, role: normalizeRole(u.role), initials: u.initials, active: u.active !== false,
         onboarding_completed: !!u.onboarding_completed, completed_training_ids: u.completed_training_ids || [],
         email: u.email || ''
@@ -1031,7 +1031,7 @@ export async function syncToSupabase() {
         recipeSuggestions: (state.recipeSuggestions || []).slice(0, 50),
         menuSuggestions: (state.menuSuggestions || []).slice(0, 50),
         donations: (state.donations || []).slice(0, 200),
-        deletedPoIds: Array.from(new Set(state._deletedPoIds || [])).slice(-500)
+        deletedPoIds: Array.from(new Set(state._deletedPoIds || [])).slice(-500), deletedUserIds: state._deletedUserIds || []
       },
       updated_at: new Date().toISOString()
     }, { onConflict: 'key' });
@@ -1098,7 +1098,10 @@ export async function refreshFromCloud() {
       }
       if (tagR.data) state.storageTags = tagR.data;
       if (chkR.data && chkR.data.length) state.checklists = chkR.data;
-      if (usrR.data && usrR.data.length) { state.users = usrR.data; stripLocalPins(); state.cloudManaged = true; ensureOwnerIntegrity(); }
+      const _cloudDelUsers = (setR && setR.data && setR.data[0] && setR.data[0].value && Array.isArray(setR.data[0].value.deletedUserIds)) ? setR.data[0].value.deletedUserIds : [];
+      state._deletedUserIds = [...new Set([...(state._deletedUserIds || []), ..._cloudDelUsers].map(String))].filter(id => id !== 'usr-1');
+      const _delUsrSet = new Set(state._deletedUserIds);
+      if (usrR.data && usrR.data.length) { state.users = usrR.data.filter(u => u && !_delUsrSet.has(String(u.id))); stripLocalPins(); state.cloudManaged = true; ensureOwnerIntegrity(); }
       if (annR.data) state.announcements = annR.data;
       if (msgR.data) state.messages = msgR.data;
       if (actR && actR.data && actR.data.length) {

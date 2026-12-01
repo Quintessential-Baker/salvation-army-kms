@@ -16,13 +16,13 @@ import {STORAGE_KEY, SUPABASE_URL, SUPABASE_ANON_KEY, WEAK_PINS,
   updateSyncUI, edgeFetch, rpcLogin, rpcSetPin, pinErrorText,
   randomTempPin, stripLocalPins, requireRelogin,
   syncToSupabase, forceLiveStatus, initSupabase
-, computeAccurateOrderSuggestions, getAlertConfig, buildWeeklyExecutiveDigest, evaluateSmartAlertTriggers, resetTo1113Inventory, loadDecember2026Menu, getAutoHolidayAndOrderAnnouncements } from './state.js';
+, computeAccurateOrderSuggestions, getAlertConfig, buildWeeklyExecutiveDigest, evaluateSmartAlertTriggers, resetTo1113Inventory, loadDecember2026Menu, getAutoHolidayAndOrderAnnouncements } from './state.js?v=1796144574519';
 window.getAlertConfig = window.getAlertConfig || function() { return Object.assign({ recipients: [], lowStock: false, dailySummary: false, fridayAudit: false, monthlyOrder: false, lastSent: '' }, (state && state.alertConfig) || {}); };
 
 import { renderDashboard } from './views/dashboard.js';
 import { renderStock } from './views/stock.js';
 import { renderOrders } from './views/orders.js';
-import { VENDOR_CATALOG, getCatalogMetaForItem, getEffectiveUnitPrice, committedAndNetAvailable } from './state.js';
+import { VENDOR_CATALOG, getCatalogMetaForItem, getEffectiveUnitPrice, committedAndNetAvailable } from './state.js?v=1796144574519';
 import { renderReceive, showDonationTaxReceiptModal } from './views/receive.js';
 import { renderMenu, showMenuPrintSuiteModal, showBulkMenuModal } from './views/menu.js?v=1796132236762';
 import { renderPrep } from './views/prep.js';
@@ -2342,6 +2342,13 @@ document.addEventListener('click', (e) => {
     if (!u || !canManageUserAccount(me, u) || u.id === me.id) { showToast('You can only delete accounts lower than your role', 'warn'); return; }
     askConfirm('Delete User Permanently', `Permanently delete ${u.name} (${u.role})? This removes their login completely.`, () => {
       state.users = state.users.filter(x => x.id !== u.id);
+    const _delUid = String(delUsrBtn.dataset.delUsr || '');
+    if (_delUid && _delUid !== 'usr-1') {
+      state._deletedUserIds = [...new Set([...(state._deletedUserIds || []), _delUid])];
+      if (typeof sbClient !== 'undefined' && sbClient) {
+        try { sbClient.from('kms_users').delete().eq('id', _delUid).then(() => {}, () => {}); } catch (_) {}
+      }
+    }
       if (sbClient) sbClient.from('kms_users').delete().eq('id', u.id).then(() => {});
       logActivity('USER DELETED', `Permanently deleted ${u.name} (${u.role})`);
       saveState();
