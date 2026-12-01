@@ -15,12 +15,46 @@ export const VENDORS = {
 };
 
 export const TEMP_CHECKS = [
-  ["Walk-in cooler", "max", 41],
-  ["Walk-in freezer", "max", 0],
-  ["Kitchen cooler", "max", 41],
-  ["Kitchen freezer", "max", 0],
-  ["Main entrée (hot hold)", "min", 135],
-  ["Steam table well", "min", 135]
+  [
+    "Walk-in cooler",
+    "max",
+    41
+  ],
+  [
+    "Walk-in freezer",
+    "max",
+    0
+  ],
+  [
+    "Kitchen cooler",
+    "max",
+    41
+  ],
+  [
+    "Kitchen freezer",
+    "max",
+    0
+  ],
+  [
+    "Main entrée (hot hold)",
+    "min",
+    135
+  ],
+  [
+    "Steam table well",
+    "min",
+    135
+  ],
+  {
+    "0": "Walk-in cooler",
+    "1": "max",
+    "2": 41
+  },
+  {
+    "0": "Walk-in freezer",
+    "1": "max",
+    "2": 0
+  }
 ];
 
 export const CLEANING_TASKS = [

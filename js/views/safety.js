@@ -3,7 +3,7 @@
 import {
   TEMP_CHECKS, CLEANING_TASKS, localDateStr, addDays, dLabel,
   getWeekMonday, allMonTueWedFriBetween, esc, openModal
-} from '../utils.js';
+} from '../utils.js?v=1796147675579';
 import { state, getActiveUser } from '../state.js';
 
 function evalTemp(chk, val) {
@@ -162,7 +162,8 @@ export function showManualSafetyEntryModal(targetDate) {
 }
 
 export function renderSafety(main) {
-  const today = localDateStr();
+  const realToday = localDateStr();
+  const today = state.selectedSafetyDate || realToday;
   const period = state._safetyPeriod || 'daily'; // daily | weekly | monthly | yearly
   const refDate = state._safetyRefDate || today;
   const log = state.safetyLogs[today] || { temps: {}, cleaning: {} };
@@ -397,6 +398,62 @@ export function renderSafety(main) {
     `;
   }
 
+  
+  const _lbl = (t) => typeof t === 'string' ? t : String(t.name || t.label || t.title || t.unit || '');
+  const _kcIdx = TEMP_CHECKS.findIndex(t => /kitchen\s*cooler/i.test(_lbl(t)));
+  const _kfIdx = TEMP_CHECKS.findIndex(t => /kitchen\s*freezer/i.test(_lbl(t)));
+  const _allLogDates = Object.keys(state.safetyLogs || {})
+    .filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && state.safetyLogs[d] && Object.values(state.safetyLogs[d].temps || {}).some(v => v !== '' && v !== null && v !== undefined))
+    .sort((a, b) => b.localeCompare(a));
+  const _availMonths = [...new Set(_allLogDates.map(d => d.slice(0, 7)))];
+  const _histMonth = state._safetyHistMonth || 'ALL';
+  const _filteredDates = _histMonth === 'ALL' ? _allLogDates : _allLogDates.filter(d => d.startsWith(_histMonth));
+  const _cNotes = { '2026-06-08': 'Converted from 3°C / -4°C', '2026-06-09': 'Converted from 3°C / -3°C', '2026-06-10': 'Converted from 3.2°C / -2°C', '2026-06-11': 'Converted from 2.9°C / -3°C' };
+  const _histRowsHtml = _filteredDates.map(d => {
+    const tmap = (state.safetyLogs[d] && state.safetyLogs[d].temps) || {};
+    const kc = _kcIdx >= 0 ? tmap[_kcIdx] : '';
+    const kf = _kfIdx >= 0 ? tmap[_kfIdx] : '';
+    const kcNum = kc !== '' && kc !== undefined && kc !== null ? Number(kc) : null;
+    const kfNum = kf !== '' && kf !== undefined && kf !== null ? Number(kf) : null;
+    const kcBadge = kcNum === null ? '<span class="opacity-50">—</span>' : (kcNum <= 41
+      ? '<span class="font-bold text-emerald-800">' + kcNum + '°F</span> <span class="tag tag-OK ml-1">OK</span>'
+      : '<span class="font-bold text-red-700">' + kcNum + '°F</span> <span class="tag tag-OUT ml-1">&gt;41°F</span>');
+    const kfBadge = kfNum === null ? '<span class="opacity-50">—</span>' : (kfNum <= 0
+      ? '<span class="font-bold text-emerald-800">' + kfNum + '°F</span> <span class="tag tag-OK ml-1">OK</span>'
+      : '<span class="font-bold text-amber-800">' + kfNum + '°F</span> <span class="tag tag-LOW ml-1">&gt;0°F</span>');
+    return '<tr class="' + (d === today ? 'bg-blue-50/70' : '') + '">' +
+      '<td class="py-1.5 px-2.5 font-semibold whitespace-nowrap">' + esc(dLabel(d)) + ' <span class="opacity-60 font-normal">(' + esc(d) + ')</span></td>' +
+      '<td class="py-1.5 px-2.5 whitespace-nowrap">' + kcBadge + '</td>' +
+      '<td class="py-1.5 px-2.5 whitespace-nowrap">' + kfBadge + '</td>' +
+      '<td class="py-1.5 px-2.5 text-[11px] opacity-75">' + esc(_cNotes[d] || '') + '</td>' +
+      '<td class="py-1.5 px-2.5 text-right no-print"><button type="button" data-safety-open-date="' + esc(d) + '" class="kms-btn-alt px-2 py-1 text-[11px]">View Day</button></td>' +
+    '</tr>';
+  }).join('');
+  const safetyHistoryHtml = '<div id="safety-temp-history-card" class="kms-card p-4 space-y-3">' +
+    '<div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-2">' +
+      '<div>' +
+        '<h3 class="text-sm font-extrabold uppercase tracking-wider text-[#1b365d]">Kitchen Cooler &amp; Freezer Temperature Log History (2026)</h3>' +
+        '<p class="text-xs opacity-70">' + _filteredDates.length + ' logged day(s) shown &bull; All readings standardized in °F (Cooler ≤41°F, Freezer ≤0°F)</p>' +
+      '</div>' +
+      '<div class="flex flex-wrap gap-1.5 no-print">' +
+        '<button type="button" data-safety-hist-month="ALL" class="px-2.5 py-1 rounded-lg text-xs font-bold border ' + (_histMonth === 'ALL' ? 'bg-[#1b365d] text-white border-[#1b365d]' : 'kms-btn-alt border-[var(--line)]') + '">All (' + _allLogDates.length + ')</button>' +
+        _availMonths.map(ym => '<button type="button" data-safety-hist-month="' + ym + '" class="px-2.5 py-1 rounded-lg text-xs font-bold border ' + (_histMonth === ym ? 'bg-[#1b365d] text-white border-[#1b365d]' : 'kms-btn-alt border-[var(--line)]') + '">' + ym + '</button>').join('') +
+      '</div>' +
+    '</div>' +
+    '<div class="overflow-x-auto border border-[var(--line)] rounded-lg">' +
+      '<table class="w-full text-left border-collapse text-xs">' +
+        '<thead><tr class="bg-[#1b365d] text-white uppercase text-[10px]">' +
+          '<th class="py-2 px-2.5">Date</th>' +
+          '<th class="py-2 px-2.5">Kitchen Cooler (≤41°F)</th>' +
+          '<th class="py-2 px-2.5">Kitchen Freezer (≤0°F)</th>' +
+          '<th class="py-2 px-2.5">Notes</th>' +
+          '<th class="py-2 px-2.5 text-right no-print">Action</th>' +
+        '</tr></thead>' +
+        '<tbody class="divide-y divide-[var(--line)]">' + (_histRowsHtml || '<tr><td colspan="5" class="py-4 text-center opacity-70">No temperature logs recorded for this filter.</td></tr>') + '</tbody>' +
+      '</table>' +
+    '</div>' +
+  '</div>';
+
   main.innerHTML = `
     <div class="space-y-4">
       <!-- SA Header Banner -->
@@ -436,6 +493,8 @@ export function renderSafety(main) {
         <div class="border-b border-slate-400 pb-1 font-semibold">Logged By: ${esc(log.logged_by || '')}</div>
         <div class="border-b border-slate-400 pb-1 font-semibold">Kitchen Manager Review:</div>
       </div>
-    </div>
+    
+  ${safetyHistoryHtml}
+</div>
   `;
 }

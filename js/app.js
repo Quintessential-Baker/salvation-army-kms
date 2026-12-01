@@ -1,6 +1,7 @@
+import { merge2026TempLogs } from './temp_logs_2026_import.js?v=1796147675579';
 import { mergeDecemberMenuAndRecipes } from './december_menu_import.js?v=1796134491224';
-import {localDateStr, closeModal, LOCATIONS, TEMP_CHECKS, CLEANING_TASKS, STOCK_UNITS, normStockUnit, cleanItemName, addDays, dLabel, parseFlexibleDate, nowStamp, uid, esc, normUnit, formatKitchenFraction, formatKitchenAmt, isAnnouncementActiveToday, showToast, openModal, askConfirm } from './utils.js';
-// js/app.js?v=1796053455283'./utils.js';
+import {localDateStr, closeModal, LOCATIONS, TEMP_CHECKS, CLEANING_TASKS, STOCK_UNITS, normStockUnit, cleanItemName, addDays, dLabel, parseFlexibleDate, nowStamp, uid, esc, normUnit, formatKitchenFraction, formatKitchenAmt, isAnnouncementActiveToday, showToast, openModal, askConfirm } from './utils.js?v=1796147675579';
+// js/app.js?v=1796053455283'./utils.js?v=1796147675579';
 
 import {STORAGE_KEY, SUPABASE_URL, SUPABASE_ANON_KEY, WEAK_PINS,
   state, undoSnapshot, sbClient, syncStatus, sessionPin,
@@ -27,7 +28,7 @@ import { renderReceive, showDonationTaxReceiptModal } from './views/receive.js';
 import { renderMenu, showMenuPrintSuiteModal, showBulkMenuModal } from './views/menu.js?v=1796132236762';
 import { renderPrep } from './views/prep.js';
 import { renderRecipes, COMMUNITY_KITCHEN_STARTERS } from './views/recipes.js';
-import { renderSafety, showBlankSafetySheetModal, showManualSafetyEntryModal } from './views/safety.js';
+import { renderSafety, showBlankSafetySheetModal, showManualSafetyEntryModal } from './views/safety.js?v=1796147675579';
 import { renderStorage } from './views/storage.js';
 import { renderChecklists } from './views/checklists.js';
 import { renderForecasting, destroyForecastChart } from './views/forecasting.js';
@@ -4773,8 +4774,8 @@ if (!window.__shiftSimulatorReady) {
           await animateType(inputs[i], sampleTemps[i]);
         }
         state.safetyLogs = state.safetyLogs || {};
-        state.safetyLogs[localDateStr()] = state.safetyLogs[localDateStr()] || { temps: {}, cleaning: {} };
-        sampleTemps.forEach((v, idx) => { state.safetyLogs[localDateStr()].temps[idx] = v; });
+        state.safetyLogs[state.selectedSafetyDate || localDateStr()] = state.safetyLogs[state.selectedSafetyDate || localDateStr()] || { temps: {}, cleaning: {} };
+        sampleTemps.forEach((v, idx) => { state.safetyLogs[state.selectedSafetyDate || localDateStr()].temps[idx] = v; });
       }
     },
     {
@@ -6693,4 +6694,50 @@ document.addEventListener('click', (e) => {
       if (typeof render === 'function') render();
     }
   }, 60000);
+})();
+
+// === TEMP_LOGS_2026_IMPORT_AND_UI ===
+(function wire2026TempLogs() {
+  if (window.__tempLogs2026Wired) return;
+  window.__tempLogs2026Wired = true;
+
+  const runMerge = () => {
+    try {
+      if (typeof state !== 'undefined' && merge2026TempLogs(state)) {
+        if (typeof saveState === 'function') saveState();
+        if (typeof render === 'function') render();
+        if (typeof showToast === 'function') showToast('Imported 33 Kitchen Cooler & Freezer temperature logs (2026, °F)!');
+      }
+    } catch (err) {
+      console.warn('2026 temp log import skipped:', err);
+    }
+  };
+  [1000, 3000, 6000].forEach(ms => setTimeout(runMerge, ms));
+
+  document.addEventListener('change', (e) => {
+    if (e.target && e.target.id === 'safety-date-picker') {
+      state.selectedSafetyDate = e.target.value || (typeof localDateStr === 'function' ? localDateStr() : '');
+      if (typeof render === 'function') render();
+    }
+  });
+
+  document.addEventListener('click', (e) => {
+    if (e.target?.closest?.('#btn-safety-today')) {
+      state.selectedSafetyDate = null;
+      if (typeof render === 'function') render();
+      return;
+    }
+    const mBtn = e.target?.closest?.('[data-safety-hist-month]');
+    if (mBtn) {
+      state._safetyHistMonth = mBtn.getAttribute('data-safety-hist-month') || 'ALL';
+      if (typeof render === 'function') render();
+      return;
+    }
+    const dBtn = e.target?.closest?.('[data-safety-open-date]');
+    if (dBtn) {
+      state.selectedSafetyDate = dBtn.getAttribute('data-safety-open-date');
+      if (typeof render === 'function') render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  });
 })();
