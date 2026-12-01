@@ -550,6 +550,70 @@
         padding: 4px 6px !important;
       }
     }
+  
+    /* === EXEC_REPORT_PRINT_POLISH === */
+    @media print {
+      @page { size: letter portrait; margin: 0.4in; }
+      #exec-report-root {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+        color: #0f172a !important;
+        max-width: 100% !important;
+      }
+      #exec-report-root .no-print,
+      #exec-report-root button,
+      #exec-report-root select {
+        display: none !important;
+      }
+      #exec-report-root .print-only-brief,
+      #exec-report-root .print-only-block {
+        display: block !important;
+      }
+      #exec-report-root .sa-hero-banner,
+      #exec-report-root > div:first-child {
+        border: 2px solid #1b365d !important;
+        border-bottom: 4px solid #b3122b !important;
+        border-radius: 8px !important;
+        background: #f8fafc !important;
+        padding: 10px 14px !important;
+        margin-bottom: 10px !important;
+      }
+      #exec-report-root .grid.grid-cols-2.lg\:grid-cols-4,
+      #exec-report-root .grid.grid-cols-1.sm\:grid-cols-2.lg\:grid-cols-4,
+      #exec-report-root .grid.sm\:grid-cols-2.lg\:grid-cols-4,
+      #exec-report-root .grid.md\:grid-cols-4 {
+        display: grid !important;
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+      }
+      #exec-report-root .grid.grid-cols-1.lg\:grid-cols-2,
+      #exec-report-root .grid.lg\:grid-cols-2 {
+        display: grid !important;
+        grid-template-columns: 1fr !important;
+        gap: 10px !important;
+      }
+      #exec-report-root .kms-card {
+        border: 1.25px solid #94a3b8 !important;
+        border-radius: 8px !important;
+        padding: 10px 12px !important;
+        margin-bottom: 10px !important;
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+      }
+      #exec-report-root .print-only-brief {
+        font-size: 9.5pt !important;
+        line-height: 1.45 !important;
+        color: #0f172a !important;
+        border: 1px solid #cbd5e1 !important;
+        background: #ffffff !important;
+        padding: 10px 12px !important;
+      }
+      #exec-report-root .exec-report-print-footer {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+        margin-top: 14px !important;
+      }
+    }
+
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -652,6 +716,6 @@
   </div>
 
   <!-- ES Module Entry Point -->
-  <script type="module" src="./js/app.js?v=1796109834620"></script>
+  <script type="module" src="./js/app.js?v=1796111670895"></script>
 </body>
 </html>

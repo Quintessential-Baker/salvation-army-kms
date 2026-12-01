@@ -120,7 +120,7 @@ export function renderReport(main) {
   ].join('\\n');
 
   main.innerHTML = `
-    <div class="space-y-4">
+    <div id="exec-report-root" class="exec-report-root space-y-4">
       <!-- SA Executive Header Banner -->
       <div class="rounded-xl border-2 border-[#1b365d] overflow-hidden shadow-sm">
         <div class="sa-hero-banner px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm">
@@ -132,16 +132,16 @@ export function renderReport(main) {
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-1.5 no-print">
-            <button type="button" id="btn-copy-funding-brief" class="px-3 py-1.5 rounded-lg bg-[#b3122b] hover:bg-[#910d22] text-white text-xs font-bold">Copy Funding Brief</button>
-            <button type="button" id="btn-export-exec-csv" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold">Export CSV</button>
-            <button type="button" id="btn-print-exec-report" onclick="document.body.classList.remove('printing-modal');" class="px-3.5 py-1.5 rounded-lg bg-white text-[#1b365d] text-xs font-extrabold shadow hover:bg-slate-100">Print Report (Letter)</button>
+            <button type="button" id="btn-copy-funding-brief" class="no-print px-3 py-1.5 rounded-lg bg-[#b3122b] hover:bg-[#910d22] text-white text-xs font-bold">Copy Funding Brief</button>
+            <button type="button" id="btn-export-exec-csv" class="no-print px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold">Export CSV</button>
+            <button type="button" id="btn-print-exec-report" onclick="document.body.classList.remove('printing-modal');" class="no-print px-3.5 py-1.5 rounded-lg bg-white text-[#1b365d] text-xs font-extrabold shadow hover:bg-slate-100">Print Report (Letter)</button>
           </div>
         </div>
-        <div class="p-3 kms-card rounded-none border-0 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="p-3 kms-card rounded-none border-0 flex flex-wrap items-center justify-between gap-2 text-xs no-print">
           <span class="opacity-80">313 West Cunningham St., Butler, PA &bull; Community Meals Program &bull; Generated ${esc(today)}</span>
           <div class="flex flex-wrap items-center gap-1.5 no-print">
             ${[['month', 'By Month'], ['30d', 'Last 30 Days'], ['90d', 'Last 90 Days'], ['ytd', 'Year-to-Date'], ['365d', 'Last 12 Months']].map(([k, lbl]) => `
-              <button type="button" data-rep-range="${k}" class="px-2.5 py-1 rounded-lg border font-semibold ${rangeMode === k ? 'bg-[#b3122b] text-white border-[#b3122b]' : 'border-[var(--line)] hover:bg-black/5'}">${lbl}</button>
+              <button type="button" data-rep-range="${k}" class="no-print px-2.5 py-1 rounded-lg border font-semibold ${rangeMode === k ? 'bg-[#b3122b] text-white border-[#b3122b]' : 'border-[var(--line)] hover:bg-black/5'}">${lbl}</button>
             `).join('')}
             ${rangeMode === 'month' ? `<select id="rep-month" class="kms-input text-xs ml-1">${months.map(m => `<option ${m === rm ? 'selected' : ''}>${m}</option>`).join('')}</select>` : ''}
           </div>
@@ -218,7 +218,7 @@ export function renderReport(main) {
             <h3 class="text-sm font-extrabold uppercase tracking-wider text-[#1b365d]">3. Ready-to-Send Funding / Grant Brief</h3>
             <button type="button" id="btn-copy-funding-brief-2" class="kms-btn-alt px-2.5 py-1 text-xs no-print">Copy Text</button>
           </div>
-          <textarea id="exec-funding-brief" rows="8" readonly class="kms-input w-full text-xs font-mono leading-relaxed no-print">${esc(fundingBrief)}</textarea>
+          <textarea id="exec-funding-brief" rows="8" readonly class="no-print kms-input w-full text-xs font-mono leading-relaxed no-print">${esc(fundingBrief)}</textarea><div class="print-only-brief hidden whitespace-pre-wrap text-[9.5pt] leading-relaxed text-slate-900 border border-slate-300 rounded-lg p-3 bg-slate-50">${esc(fundingBrief)}</div>
           <div class="hidden print:block p-2.5 rounded-lg border border-slate-300 bg-slate-50 text-[10.5px] font-mono whitespace-pre-line leading-snug">${esc(fundingBrief)}</div>
         </div>
       </div>
@@ -260,6 +260,27 @@ export function renderReport(main) {
         <div class="border-b border-slate-400 pb-1 font-semibold">Corps Officer / Director Review:</div>
         <div class="border-b border-slate-400 pb-1 font-semibold">Date Approved:</div>
       </div>
+    
+    <div class="exec-report-print-footer print-only-block hidden mt-4 pt-3 border-t-2 border-[#1b365d] text-[9pt] text-slate-800">
+      <div class="grid grid-cols-3 gap-6 mb-3">
+        <div>
+          <div class="border-b border-slate-500 h-6"></div>
+          <div class="text-[8pt] font-bold uppercase tracking-wider text-slate-600 mt-1">Prepared By (Kitchen Manager)</div>
+        </div>
+        <div>
+          <div class="border-b border-slate-500 h-6"></div>
+          <div class="text-[8pt] font-bold uppercase tracking-wider text-slate-600 mt-1">Reviewed By (Corps Officer / Director)</div>
+        </div>
+        <div>
+          <div class="border-b border-slate-500 h-6"></div>
+          <div class="text-[8pt] font-bold uppercase tracking-wider text-slate-600 mt-1">Date Approved</div>
+        </div>
+      </div>
+      <div class="flex items-center justify-between text-[8pt] text-slate-500">
+        <span>The Salvation Army &bull; Butler Worship &amp; Service Center &bull; 313 West Cunningham St., Butler, PA</span>
+        <span>Community Meals KMS &bull; Official Executive Summary</span>
+      </div>
     </div>
+  </div>
   `;
 }

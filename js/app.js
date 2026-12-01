@@ -32,7 +32,7 @@ import { renderStorage } from './views/storage.js';
 import { renderChecklists } from './views/checklists.js';
 import { renderForecasting, destroyForecastChart } from './views/forecasting.js';
 import { renderRecords } from './views/records.js?v=1796055294437';
-import { renderReport } from './views/report.js';
+import { renderReport } from './views/report.js?v=1796111670895';
 import { renderUsers } from './views/users.js';
 import {
   renderHelp, renderPageGuideBanner, tourState, getRoleTourSteps,
@@ -6525,4 +6525,136 @@ document.addEventListener('click', (e) => {
     }
   };
   [1000, 3000, 6000].forEach(ms => setTimeout(runSync, ms));
+})();
+
+// === EXEC_REPORT_CONTROLS_FIX ===
+(function wireExecutiveReportControls() {
+  if (window.__execReportControlsWired) return;
+  window.__execReportControlsWired = true;
+
+  const LABEL_TO_KEY = {"by month":"month","last 30 days":"30d","last 90 days":"90d","year-to-date":"ytd","last 12 months":"12m"};
+
+  function copyWithFallback(text) {
+    if (!text) return false;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(() => {});
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      return true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  function exportExecutiveReportCsv(root) {
+    const title = (root.querySelector('h2')?.textContent || 'Executive Report').trim();
+    const lines = [
+      ['Report', title],
+      ['Generated', new Date().toLocaleString()],
+      ['Period Mode', state.reportRange || 'month'],
+      ['Selected Month', state.reportMonth || ''],
+      [],
+      ['Section', 'Metric / Label', 'Value / Detail']
+    ];
+    root.querySelectorAll('.kms-card, [class*="rounded-xl"]').forEach(card => {
+      if (card.querySelector('textarea')) return;
+      const texts = [...card.querySelectorAll('div, p, li, h3')]
+        .filter(el => el.children.length === 0 && el.textContent.trim())
+        .map(el => el.textContent.trim());
+      if (texts.length >= 2 && texts.length <= 5) {
+        lines.push(['Metric', texts[0], texts.slice(1).join(' | ')]);
+      }
+    });
+    const brief = (root.querySelector('textarea')?.value || root.querySelector('.print-only-brief')?.textContent || '').trim();
+    if (brief) {
+      lines.push([]);
+      lines.push(['Funding Brief', brief, '']);
+    }
+    const csv = lines
+      .map(row => row.map(cell => '"' + String(cell ?? '').replace(/"/g, '""') + '"').join(','))
+      .join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `sa-butler-executive-report-${state.reportRange || 'month'}-${state.reportMonth || new Date().toISOString().slice(0, 7)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+
+  document.addEventListener('click', (e) => {
+    const root = e.target?.closest?.('#exec-report-root');
+    if (!root) return;
+
+    // 1. Date Range Pills (By Month / Last 30 Days / Last 90 Days / Year-to-Date / Last 12 Months)
+    const btn = e.target.closest('button');
+    if (!btn) return;
+
+    const attrVal = btn.getAttribute('data-rep-range') || btn.getAttribute('data-report-range') || btn.getAttribute('data-range') || btn.getAttribute('data-rep-range');
+    const txtLower = (btn.textContent || '').trim().toLowerCase();
+
+    if (attrVal || LABEL_TO_KEY[txtLower]) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      state.reportRange = attrVal || LABEL_TO_KEY[txtLower];
+      if (typeof saveState === 'function') saveState();
+      if (typeof render === 'function') render();
+      return;
+    }
+
+    // 2. Copy Funding Brief / Copy Text
+    if (txtLower.includes('copy funding brief') || txtLower === 'copy text' || btn.id.includes('copy')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const ta = root.querySelector('textarea');
+      const text = (ta ? ta.value : (root.querySelector('.print-only-brief')?.textContent || '')).trim();
+      if (copyWithFallback(text)) {
+        if (typeof showToast === 'function') showToast('Funding / Grant Brief copied to clipboard!');
+      } else if (typeof showToast === 'function') {
+        showToast('No brief text found to copy.', 'warn');
+      }
+      return;
+    }
+
+    // 3. Export CSV
+    if (txtLower.includes('export csv') || btn.id.includes('csv')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      exportExecutiveReportCsv(root);
+      if (typeof showToast === 'function') showToast('Executive report CSV downloaded.');
+      return;
+    }
+
+    // 4. Print Report (Letter)
+    if (btn.id === 'btn-print-exec-report' || txtLower.includes('print report')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      document.body.classList.remove('printing-modal');
+      setTimeout(() => window.print(), 60);
+      return;
+    }
+  }, true);
+
+  // 5. Month <select> dropdown inside Executive Report
+  document.addEventListener('change', (e) => {
+    const root = e.target?.closest?.('#exec-report-root');
+    if (!root) return;
+    const sel = e.target.closest('select');
+    if (!sel) return;
+    if (/^\d{4}-\d{2}$/.test(sel.value)) {
+      e.stopImmediatePropagation();
+      state.reportMonth = sel.value;
+      state.reportRange = 'month';
+      if (typeof saveState === 'function') saveState();
+      if (typeof render === 'function') render();
+    }
+  }, true);
 })();
