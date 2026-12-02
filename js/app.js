@@ -7695,7 +7695,17 @@ document.addEventListener('click', (e) => {
     }
 
     const mainEl = document.getElementById("app-main");
-    if (!mainEl || mainEl.classList.contains("hidden")) return;
+    const isLockedScreen = Boolean(
+      (typeof state !== "undefined" && state && state.isLocked) ||
+      !mainEl ||
+      mainEl.classList.contains("hidden") ||
+      /kitchen os locked|sign in & unlock/i.test(document.body.innerText || "")
+    );
+    if (isLockedScreen) {
+      const existingBar = document.getElementById("kms-itinerary-alert-bar");
+      if (existingBar) existingBar.remove();
+      return;
+    }
 
     const muted = Boolean(typeof state !== "undefined" && state && state._itineraryAlertMuted);
     let bar = document.getElementById("kms-itinerary-alert-bar");
