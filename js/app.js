@@ -22,7 +22,7 @@ import {STORAGE_KEY, SUPABASE_URL, SUPABASE_ANON_KEY, WEAK_PINS,
 window.getAlertConfig = window.getAlertConfig || function() { return Object.assign({ recipients: [], lowStock: false, dailySummary: false, fridayAudit: false, monthlyOrder: false, lastSent: '' }, (state && state.alertConfig) || {}); };
 
 import { renderDashboard } from './views/dashboard.js?v=1796209132305';
-import { renderStock } from './views/stock.js';
+import { renderStock } from './views/stock.js?v=1796214843984';
 import { renderOrders } from './views/orders.js?v=1796212636847';
 import { VENDOR_CATALOG, getCatalogMetaForItem, getEffectiveUnitPrice, committedAndNetAvailable } from './state.js';
 import { renderReceive, showDonationTaxReceiptModal } from './views/receive.js';
@@ -7940,4 +7940,45 @@ try { initSmartMenuPanelHooks(render, showToast); } catch (e) { console.warn('[K
     sanitizeTabForCurrentRole();
     scrubNonManagerPrices();
   }, 150);
+})();
+
+// === LIVING_STOCK_READONLY_AND_BLIND_GUARD ===
+(function wireStockReadOnlyGuard() {
+  if (window.__kmsStockReadOnlyGuardWired) return;
+  window.__kmsStockReadOnlyGuardWired = true;
+
+  document.addEventListener("click", (e) => {
+    if (e.target && e.target.closest && e.target.closest("#btn-toggle-stock-edit")) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const isMgr = typeof isMgmtOrHigher === "function" ? Boolean(isMgmtOrHigher()) : false;
+      if (!isMgr) return;
+      state._stockDirectEditUnlocked = !state._stockDirectEditUnlocked;
+      if (typeof render === "function") render();
+      if (typeof showToast === "function") showToast(state._stockDirectEditUnlocked ? "Direct Living Stock edits unlocked" : "Living Stock locked to read-only");
+      return;
+    }
+    const adjBtn = e.target && e.target.closest && e.target.closest("[data-adj]");
+    if (adjBtn && typeof state !== "undefined" && state && state.activeTab === "stock" && !state._stockDirectEditUnlocked) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (typeof showToast === "function") showToast("Living Stock is read-only. Log changes in EOD Closeout, PO Check-In, Waste/Store-Use, or Blind Count.", "warn");
+    }
+  }, true);
+
+  document.addEventListener("change", (e) => {
+    const el = e.target;
+    if (!el || !el.dataset || !el.dataset.itemField) return;
+    const field = String(el.dataset.itemField).split(":")[1] || "";
+    if (field === "on_hand") {
+      const inBlindAudit = Boolean(state && state.activeTab === "records");
+      const inStockLocked = Boolean(state && state.activeTab === "stock" && !state._stockDirectEditUnlocked);
+      if (inBlindAudit || inStockLocked) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (typeof render === "function") render();
+        if (typeof showToast === "function") showToast(inBlindAudit ? "Living Stock cannot be edited directly during Blind Inventory—reconcile the audit sheet instead." : "Living Stock is read-only unless unlocked by a Manager.", "warn");
+      }
+    }
+  }, true);
 })();
