@@ -1,4 +1,4 @@
-// js/service_closeout.js — End-of-Service Closeout: Deduct Cooked Stock & Auto-Tag Leftovers
+// js/service_closeout.js — Simple 3-Step Service Closeout (Cooked Stock + FIFO Leftovers + Attendance)
 import {
   localDateStr, addDays, dLabel, esc, fmtNum, formatKitchenAmt, openModal, closeModal, uid
 } from './utils.js';
@@ -84,7 +84,8 @@ export function showServiceCloseoutModal(ds, onDone) {
   }
 
   const rec = mp.recipe_id ? (state.recipes || []).find(r => r.id === mp.recipe_id) : null;
-  const mealTitle = rec ? rec.name : (mp.custom_title || 'Daily Hot Lunch');
+  const isLeftoversDay = Boolean(mp.menu_type === 'LEFTOVERS' || (!rec && /leftover/i.test(String(mp.custom_title || ''))));
+  const mealTitle = rec ? rec.name : (mp.custom_title || (isLeftoversDay ? 'Leftovers Service' : 'Daily Hot Lunch'));
   const prevMeta = getCloseoutMeta(mp);
   const alreadyDeducted = Boolean(mp.prep_deducted || (prevMeta && prevMeta.deducted));
 
@@ -93,11 +94,11 @@ export function showServiceCloseoutModal(ds, onDone) {
     : (Number(mp.planned_portions) > 0 ? Number(mp.planned_portions) : 40);
   const initServed = mp.served_portions != null
     ? Number(mp.served_portions)
-    : (prevMeta && prevMeta.served_portions != null ? Number(prevMeta.served_portions) : Math.min(initCooked, 25));
+    : (prevMeta && prevMeta.served_portions != null ? Number(prevMeta.served_portions) : initCooked);
   const initLeftover = Math.max(0, initCooked - initServed);
   const useByDate = addDays(ds, 6);
 
-  const stockRows = rec && Array.isArray(rec.ingredients)
+  const stockRows = (!isLeftoversDay && rec && Array.isArray(rec.ingredients))
     ? rec.ingredients.map((g, idx) => {
         const inv = findStockItemForIngredient(g);
         const pullQty = calcStockPullForCooked(g, rec, initCooked);
@@ -107,9 +108,10 @@ export function showServiceCloseoutModal(ds, onDone) {
       })
     : [];
 
-  // Build default leftover component rows from recipe ingredients (skipping condiments) or meal title
+  const linkedStockCount = stockRows.filter(r => r.inv).length;
+
   const componentSeeds = [];
-  if (rec && Array.isArray(rec.ingredients) && rec.ingredients.length) {
+  if (!isLeftoversDay && rec && Array.isArray(rec.ingredients) && rec.ingredients.length) {
     rec.ingredients.forEach((g) => {
       if (/ketchup|mustard|mayo|salt|pepper|oil|garlic|seasoning/i.test(String(g.name || ''))) return;
       componentSeeds.push({
@@ -125,102 +127,86 @@ export function showServiceCloseoutModal(ds, onDone) {
       name: mealTitle,
       perPatron: 1,
       unitLabel: 'portions',
-      action: 'LEFTOVER'
+      action: isLeftoversDay ? 'NONE' : 'LEFTOVER'
     });
   }
 
-  openModal(`Service Closeout: Stock & Leftovers — ${dLabel(ds)}`, `
+  const buildLeftoverRowHtml = (c, idx, cooked, served) => {
+    const ckU = Math.round(cooked * c.perPatron * 100) / 100;
+    const svU = Math.round(served * c.perPatron * 100) / 100;
+    const lfU = Math.max(0, Math.round((ckU - svU) * 100) / 100);
+    return `
+      <tr data-co-left-row="${idx}">
+        <td class="py-1.5 px-2.5">
+          <input type="text" data-co-left-name value="${esc(c.name)}" class="kms-input w-full text-xs font-bold py-1" />
+        </td>
+        <td class="py-1.5 px-2.5 text-center">
+          <input type="number" step="0.5" min="0.5" max="20" data-co-left-mult value="${c.perPatron}" class="kms-input w-14 text-center font-bold py-1 text-xs" />
+        </td>
+        <td class="py-1.5 px-2.5 text-center text-[11px] text-slate-600 whitespace-nowrap" data-co-left-math>
+          ${ckU} made / ${svU} served
+        </td>
+        <td class="py-1.5 px-2.5 text-center">
+          <div class="inline-flex items-center gap-1">
+            <input type="number" step="0.5" min="0" data-co-left-qty value="${lfU}" class="kms-input w-16 text-center font-black text-emerald-800 py-1 text-xs" />
+            <input type="text" data-co-left-unit value="${esc(c.unitLabel)}" class="kms-input w-16 text-[11px] py-1" />
+          </div>
+        </td>
+        <td class="py-1.5 px-2.5">
+          <select data-co-left-action class="kms-input text-xs py-1 font-semibold">
+            <option value="LEFTOVER" ${c.action === 'LEFTOVER' ? 'selected' : ''}>Save in Walk-In (7-Day Label)</option>
+            <option value="WASTE" ${c.action === 'WASTE' ? 'selected' : ''}>Tossed / Waste</option>
+            <option value="NONE" ${c.action === 'NONE' ? 'selected' : ''}>None Left (Skip)</option>
+          </select>
+        </td>
+      </tr>`;
+  };
+
+  openModal(`After-Lunch Closeout — ${dLabel(ds)}`, `
     <form id="form-service-closeout" data-closeout-date="${esc(ds)}" class="space-y-4 text-xs">
-      <!-- Meal Header -->
+      <!-- Clear Meal Banner -->
       <div class="p-3 rounded-xl bg-[#1b365d] text-white flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div class="text-[10px] font-bold uppercase tracking-widest text-amber-300">Cooked Inventory Deduction &amp; Leftover Tracking</div>
+          <div class="text-[10px] font-bold uppercase tracking-widest text-amber-300">One-Step After-Lunch Closeout</div>
           <div class="text-sm font-black">${esc(mealTitle)}</div>
         </div>
         <div class="text-right text-[11px] text-white/90">
           <div class="font-bold">${esc(dLabel(ds))}</div>
-          <div>ServSafe 7-Day Use-By: <strong>${esc(dLabel(useByDate))}</strong></div>
+          <div>Leftover Use-By Date: <strong>${esc(dLabel(useByDate))}</strong></div>
         </div>
       </div>
 
-      <!-- Step 1: Cooked vs Served Math -->
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-xl border border-[var(--line)] bg-slate-50">
-        <div>
-          <label for="co-cooked" class="block text-[10px] font-extrabold uppercase tracking-wider text-[#1b365d] mb-1">1. Portions Cooked (Deducts Stock)</label>
-          <input id="co-cooked" name="cooked_portions" type="number" min="1" max="500" step="1" value="${initCooked}" required class="kms-input w-full text-sm font-black text-center py-2 border-[#1b365d]" />
-          <div class="text-[10px] text-slate-500 mt-0.5">Total batch cooked in kitchen</div>
-        </div>
-        <div>
-          <label for="co-served" class="block text-[10px] font-extrabold uppercase tracking-wider text-[#b3122b] mb-1">2. Patrons Served (Actual)</label>
-          <input id="co-served" name="served_portions" type="number" min="0" max="500" step="1" value="${initServed}" required class="kms-input w-full text-sm font-black text-center py-2 border-[#b3122b]" />
-          <div class="text-[10px] text-slate-500 mt-0.5">Updates attendance &amp; forecast</div>
-        </div>
-        <div class="flex flex-col justify-center items-center p-2 rounded-lg bg-white border border-slate-200">
-          <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">3. Leftovers Remaining</div>
-          <div id="co-leftover-banner" class="text-2xl font-black text-emerald-700 mt-0.5">${initLeftover} <span class="text-xs font-bold text-slate-500">portions</span></div>
-          <div id="co-leftover-sub" class="text-[10px] text-slate-500">${initCooked} cooked &minus; ${initServed} served</div>
-        </div>
-      </div>
-
-      <!-- Step 2: Raw Stock Deductions Based on COOKED Portions -->
+      <!-- STEP 1: Cooked & Served -->
       <div class="space-y-2">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#1b365d]">Step A: Deduct Cooked Ingredients from Living Stock</h3>
-          <label class="flex items-center gap-1.5 font-bold cursor-pointer ${alreadyDeducted ? 'text-amber-800' : 'text-slate-700'}">
-            <input type="checkbox" id="co-do-deduct" name="do_deduct" ${alreadyDeducted ? '' : 'checked'} />
-            <span>${alreadyDeducted ? 'Already deducted earlier — check to deduct again' : 'Deduct cooked ingredients from Living Stock'}</span>
-          </label>
+        <div class="text-xs font-extrabold uppercase tracking-wider text-[#1b365d]">Step 1: Enter What You Cooked &amp; Served</div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-xl border border-[var(--line)] bg-slate-50">
+          <div>
+            <label for="co-cooked" class="block text-[11px] font-extrabold text-[#1b365d] mb-1">Portions Cooked</label>
+            <input id="co-cooked" name="cooked_portions" type="number" min="1" max="500" step="1" value="${initCooked}" required class="kms-input w-full text-base font-black text-center py-2 border-[#1b365d]" />
+            <div class="text-[10px] text-slate-500 mt-0.5">Updates Living Stock</div>
+          </div>
+          <div>
+            <label for="co-served" class="block text-[11px] font-extrabold text-[#b3122b] mb-1">Patrons Served</label>
+            <input id="co-served" name="served_portions" type="number" min="0" max="500" step="1" value="${initServed}" required class="kms-input w-full text-base font-black text-center py-2 border-[#b3122b]" />
+            <div class="text-[10px] text-slate-500 mt-0.5">Updates Attendance &amp; Forecast</div>
+          </div>
+          <div class="flex flex-col justify-center items-center p-2 rounded-lg bg-white border border-slate-200">
+            <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Leftovers Remaining</div>
+            <div id="co-leftover-banner" class="text-2xl font-black text-emerald-700 mt-0.5">${initLeftover} <span class="text-xs font-bold text-slate-500">portions</span></div>
+            <div id="co-leftover-sub" class="text-[10px] text-slate-500">${initCooked} cooked &minus; ${initServed} served</div>
+          </div>
         </div>
-
-        ${stockRows.length ? `
-        <div class="overflow-x-auto border border-[var(--line)] rounded-lg">
-          <table class="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr class="bg-slate-100 text-[10px] uppercase text-slate-700">
-                <th class="py-1.5 px-2.5">Recipe Ingredient</th>
-                <th class="py-1.5 px-2.5">Recipe Qty (Cooked)</th>
-                <th class="py-1.5 px-2.5">Matched Living Stock Item</th>
-                <th class="py-1.5 px-2.5 text-center">On Hand</th>
-                <th class="py-1.5 px-2.5 text-right">Deduct Qty</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-[var(--line)]">
-              ${stockRows.map(r => `
-                <tr data-co-ing-row="${r.idx}" data-base-servings="${Number(rec.base_servings) || 40}" data-base-qty="${Number(r.g.qty) || 0}" data-per100="${Number(r.g.per100) || 0}" data-ing-unit="${esc(r.g.unit || '')}">
-                  <td class="py-1.5 px-2.5 font-bold">${esc(r.g.name)}</td>
-                  <td class="py-1.5 px-2.5 text-slate-600" data-co-kitchen-amt>${esc(r.kitchenAmt)}</td>
-                  <td class="py-1.5 px-2.5">
-                    ${r.inv
-                      ? `<span class="font-semibold text-[#1b365d]">${esc(r.inv.name)}</span> <span class="text-[10px] text-slate-500">(${esc(r.inv.location || '')})</span>`
-                      : '<span class="text-amber-700 italic">Not linked to stock</span>'}
-                  </td>
-                  <td class="py-1.5 px-2.5 text-center font-semibold">${r.inv ? `${fmtNum(r.inv.on_hand)} ${esc(r.inv.unit || '')}` : '—'}</td>
-                  <td class="py-1.5 px-2.5 text-right">
-                    ${r.inv
-                      ? `<div class="inline-flex items-center gap-1">
-                          <input type="number" step="0.01" min="0" data-co-deduct-id="${esc(r.inv.id)}" value="${r.pullQty}" class="kms-input w-20 text-right font-bold py-1 text-xs" />
-                          <span class="text-[10px] text-slate-500 w-12 text-left">${esc(r.inv.unit || '')}</span>
-                        </div>`
-                      : '<span class="text-slate-400">—</span>'}
-                  </td>
-                </tr>`).join('')}
-            </tbody>
-          </table>
-        </div>` : `
-        <div class="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900">
-          No standardized recipe is linked to this date yet—link a recipe on the Menu Planner to auto-deduct ingredients, or record usage in Blind Count &amp; Waste.
-        </div>`}
       </div>
 
-      <!-- Step 3: Leftover Breakdown (Cooked - Served) -->
+      <!-- STEP 2: Leftovers -->
       <div class="space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-800">Step B: Log Leftovers to Walk-In Cooler (FIFO Day-Dots)</h3>
-            <p class="text-[11px] text-slate-500">Set "Per Patron" (e.g., <strong>2</strong> for Hot Dogs &rarr; 80 cooked &minus; 50 served = <strong>30 left over</strong>) and choose Save or Discard.</p>
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-800">Step 2: Save Leftovers to Walk-In (or Mark Tossed)</h3>
+            <p class="text-[11px] text-slate-500">Adjust "Per Patron" if needed (e.g., 2 hot dogs/patron) — leftover counts update automatically.</p>
           </div>
-          <div class="flex items-center gap-2">
-            <label class="text-[11px] font-bold text-slate-600">Zone:
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="text-[11px] font-bold text-slate-600">Stored In:
               <select id="co-leftover-zone" name="leftover_zone" class="kms-input text-xs py-1 ml-1">
                 <option value="Walk-In Cooler" selected>Walk-In Cooler</option>
                 <option value="Kitchen Cooler">Kitchen Cooler</option>
@@ -229,7 +215,7 @@ export function showServiceCloseoutModal(ds, onDone) {
               </select>
             </label>
             <label class="text-[11px] font-bold text-slate-600">Temp °F:
-              <input id="co-leftover-temp" name="leftover_temp" type="number" step="1" placeholder="e.g. 38" class="kms-input w-16 text-xs py-1 ml-1 text-center" />
+              <input id="co-leftover-temp" name="leftover_temp" type="number" step="1" placeholder="38" class="kms-input w-14 text-xs py-1 ml-1 text-center" />
             </label>
           </div>
         </div>
@@ -238,63 +224,100 @@ export function showServiceCloseoutModal(ds, onDone) {
           <table class="w-full text-left border-collapse text-xs">
             <thead>
               <tr class="bg-emerald-50 text-[10px] uppercase text-emerald-950">
-                <th class="py-1.5 px-2.5">Food Component</th>
+                <th class="py-1.5 px-2.5">Food Item</th>
                 <th class="py-1.5 px-2.5 text-center">Per Patron</th>
-                <th class="py-1.5 px-2.5 text-center">Cooked / Served</th>
+                <th class="py-1.5 px-2.5 text-center">Made / Served</th>
                 <th class="py-1.5 px-2.5 text-center">Leftover Qty</th>
-                <th class="py-1.5 px-2.5">Action</th>
+                <th class="py-1.5 px-2.5">What Happened to It?</th>
               </tr>
             </thead>
             <tbody id="co-leftover-tbody" class="divide-y divide-[var(--line)]">
-              ${componentSeeds.map((c, idx) => {
-                const ckU = Math.round(initCooked * c.perPatron * 100) / 100;
-                const svU = Math.round(initServed * c.perPatron * 100) / 100;
-                const lfU = Math.max(0, Math.round((ckU - svU) * 100) / 100);
-                return `
-                  <tr data-co-left-row="${idx}">
-                    <td class="py-1.5 px-2.5">
-                      <input type="text" data-co-left-name value="${esc(c.name)}" class="kms-input w-full text-xs font-bold py-1" />
-                    </td>
-                    <td class="py-1.5 px-2.5 text-center">
-                      <input type="number" step="0.5" min="0.5" max="20" data-co-left-mult value="${c.perPatron}" class="kms-input w-16 text-center font-bold py-1 text-xs" />
-                    </td>
-                    <td class="py-1.5 px-2.5 text-center text-[11px] text-slate-600 whitespace-nowrap" data-co-left-math>
-                      ${ckU} made / ${svU} served
-                    </td>
-                    <td class="py-1.5 px-2.5 text-center">
-                      <div class="inline-flex items-center gap-1">
-                        <input type="number" step="0.5" min="0" data-co-left-qty value="${lfU}" class="kms-input w-16 text-center font-black text-emerald-800 py-1 text-xs" />
-                        <input type="text" data-co-left-unit value="${esc(c.unitLabel)}" class="kms-input w-16 text-[11px] py-1" />
-                      </div>
-                    </td>
-                    <td class="py-1.5 px-2.5">
-                      <select data-co-left-action class="kms-input text-xs py-1 font-semibold">
-                        <option value="LEFTOVER" ${c.action === 'LEFTOVER' ? 'selected' : ''}>Save as FIFO Leftover</option>
-                        <option value="WASTE" ${c.action === 'WASTE' ? 'selected' : ''}>Discard / Waste</option>
-                        <option value="NONE" ${c.action === 'NONE' ? 'selected' : ''}>None Left (Skip)</option>
-                      </select>
-                    </td>
-                  </tr>`;
-              }).join('')}
+              ${componentSeeds.map((c, idx) => buildLeftoverRowHtml(c, idx, initCooked, initServed)).join('')}
             </tbody>
           </table>
         </div>
+        <button type="button" id="btn-co-add-leftover" class="kms-btn-alt px-2.5 py-1 text-[11px] font-bold">+ Add Extra Leftover Item</button>
+      </div>
+
+      <!-- STEP 3: Living Stock Deduction (Foolproof Double-Deduction Lock) -->
+      <div class="space-y-2">
+        <div class="text-xs font-extrabold uppercase tracking-wider text-[#1b365d]">Step 3: Living Stock Update (Based on Cooked Batch)</div>
+
+        ${alreadyDeducted ? `
+          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-950 space-y-2">
+            <div class="font-extrabold">✓ Living Stock was already deducted for this date — saving will NOT double-deduct.</div>
+            <details class="text-[11px]">
+              <summary class="cursor-pointer font-bold text-emerald-800 underline">Need to deduct additional items anyway?</summary>
+              <label class="flex items-center gap-1.5 font-bold mt-2 text-amber-900">
+                <input type="checkbox" id="co-do-deduct" name="do_deduct" />
+                <span>Yes, deduct the quantities below from Living Stock again</span>
+              </label>
+            </details>
+          </div>` : (isLeftoversDay ? `
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900">
+            <strong>Leftovers Service:</strong> No raw ingredients will be deducted from Living Stock. After saving, mark emptied containers as <strong>Used</strong> in <strong>Date Labels &amp; Salad Bar</strong>.
+            <input type="checkbox" id="co-do-deduct" name="do_deduct" class="hidden" />
+          </div>` : (stockRows.length ? `
+          <div class="p-2.5 rounded-lg bg-blue-50/70 border border-blue-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="font-bold text-[#1b365d]">Will automatically deduct <strong>${linkedStockCount}</strong> matched ingredient(s) from Living Stock for <strong><span id="co-deduct-port-lbl">${initCooked}</span> cooked portions</strong>.</span>
+            <label class="flex items-center gap-1.5 font-bold text-[#1b365d] cursor-pointer">
+              <input type="checkbox" id="co-do-deduct" name="do_deduct" checked />
+              <span>Update Living Stock</span>
+            </label>
+          </div>
+          <details class="border border-[var(--line)] rounded-lg overflow-hidden" open>
+            <summary class="px-3 py-2 bg-slate-50 font-bold text-slate-700 cursor-pointer">Review / Adjust Exact Stock Amounts to Deduct</summary>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-slate-100 text-[10px] uppercase text-slate-700">
+                    <th class="py-1.5 px-2.5">Recipe Ingredient</th>
+                    <th class="py-1.5 px-2.5">Scaled Amount</th>
+                    <th class="py-1.5 px-2.5">Living Stock Item</th>
+                    <th class="py-1.5 px-2.5 text-center">On Hand</th>
+                    <th class="py-1.5 px-2.5 text-right">Deduct</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[var(--line)]">
+                  ${stockRows.map(r => `
+                    <tr data-co-ing-row="${r.idx}" data-base-servings="${Number(rec.base_servings) || 40}" data-base-qty="${Number(r.g.qty) || 0}" data-per100="${Number(r.g.per100) || 0}" data-ing-unit="${esc(r.g.unit || '')}">
+                      <td class="py-1.5 px-2.5 font-bold">${esc(r.g.name)}</td>
+                      <td class="py-1.5 px-2.5 text-slate-600" data-co-kitchen-amt>${esc(r.kitchenAmt)}</td>
+                      <td class="py-1.5 px-2.5">
+                        ${r.inv
+                          ? `<span class="font-semibold text-[#1b365d]">${esc(r.inv.name)}</span> <span class="text-[10px] text-slate-500">(${esc(r.inv.location || '')})</span>`
+                          : '<span class="text-amber-700 italic">Not linked</span>'}
+                      </td>
+                      <td class="py-1.5 px-2.5 text-center font-semibold">${r.inv ? `${fmtNum(r.inv.on_hand)} ${esc(r.inv.unit || '')}` : '—'}</td>
+                      <td class="py-1.5 px-2.5 text-right">
+                        ${r.inv
+                          ? `<div class="inline-flex items-center gap-1">
+                              <input type="number" step="0.01" min="0" data-co-deduct-id="${esc(r.inv.id)}" value="${r.pullQty}" class="kms-input w-20 text-right font-bold py-1 text-xs" />
+                              <span class="text-[10px] text-slate-500 w-12 text-left">${esc(r.inv.unit || '')}</span>
+                            </div>`
+                          : '<span class="text-slate-400">—</span>'}
+                      </td>
+                    </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </details>` : `
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900">
+            No standardized recipe is linked to this date — saving will log attendance and leftovers without changing Living Stock.
+            <input type="checkbox" id="co-do-deduct" name="do_deduct" class="hidden" />
+          </div>`))}
       </div>
 
       <!-- Submit Footer -->
-      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--line)]">
-        <div class="text-[11px] text-slate-500">
-          Updates <strong>Living Stock</strong> (cooked), <strong>FIFO Leftovers</strong> (remaining), and <strong>Forecasting</strong> (served) in one step.
-        </div>
-        <div class="flex items-center gap-2">
-          <button type="button" id="btn-co-cancel" class="kms-btn-alt px-3.5 py-2 text-xs font-bold">Cancel</button>
-          <button type="submit" class="px-4 py-2 rounded-lg bg-[#b3122b] hover:bg-[#991b1b] text-white text-xs font-extrabold shadow">Save Closeout &amp; Update Stock</button>
-        </div>
+      <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[var(--line)]">
+        <button type="button" id="btn-co-cancel" class="kms-btn-alt px-4 py-2 text-xs font-bold">Cancel</button>
+        <button type="submit" class="px-5 py-2.5 rounded-lg bg-[#b3122b] hover:bg-[#991b1b] text-white text-xs font-extrabold shadow">
+          ${alreadyDeducted ? 'Save Updated Attendance & Leftovers' : 'Finish Closeout & Update Everything'}
+        </button>
       </div>
     </form>
   `);
 
-  // Wire live recalculation inside the modal
   const form = document.getElementById('form-service-closeout');
   if (!form) return;
 
@@ -302,6 +325,8 @@ export function showServiceCloseoutModal(ds, onDone) {
   const servedInput = form.querySelector('#co-served');
   const bannerEl = form.querySelector('#co-leftover-banner');
   const subEl = form.querySelector('#co-leftover-sub');
+  const deductLbl = form.querySelector('#co-deduct-port-lbl');
+  const leftTbody = form.querySelector('#co-leftover-tbody');
 
   const recalcModal = () => {
     const cooked = Math.max(0, parseInt(cookedInput.value || '0', 10) || 0);
@@ -309,8 +334,8 @@ export function showServiceCloseoutModal(ds, onDone) {
     const leftP = Math.max(0, cooked - served);
     if (bannerEl) bannerEl.innerHTML = `${leftP} <span class="text-xs font-bold text-slate-500">portions</span>`;
     if (subEl) subEl.textContent = `${cooked} cooked − ${served} served`;
+    if (deductLbl) deductLbl.textContent = String(cooked);
 
-    // Rescale ingredient stock pull inputs from cooked portions
     form.querySelectorAll('[data-co-ing-row]').forEach(tr => {
       const baseServ = Math.max(1, Number(tr.getAttribute('data-base-servings')) || 40);
       const baseQty = Number(tr.getAttribute('data-base-qty')) || 0;
@@ -326,7 +351,6 @@ export function showServiceCloseoutModal(ds, onDone) {
       }
     });
 
-    // Rescale leftover component rows
     form.querySelectorAll('[data-co-left-row]').forEach(tr => {
       const mult = Math.max(0.5, Number(tr.querySelector('[data-co-left-mult]')?.value || 1) || 1);
       const ckU = Math.round(cooked * mult * 100) / 100;
@@ -341,8 +365,17 @@ export function showServiceCloseoutModal(ds, onDone) {
 
   cookedInput?.addEventListener('input', recalcModal);
   servedInput?.addEventListener('input', recalcModal);
-  form.querySelectorAll('[data-co-left-mult]').forEach(inp => inp.addEventListener('input', recalcModal));
+  form.addEventListener('input', (ev) => {
+    if (ev.target && ev.target.hasAttribute('data-co-left-mult')) recalcModal();
+  });
   form.querySelector('#btn-co-cancel')?.addEventListener('click', () => closeModal());
+  form.querySelector('#btn-co-add-leftover')?.addEventListener('click', () => {
+    if (!leftTbody) return;
+    const cooked = Math.max(0, parseInt(cookedInput.value || '0', 10) || 0);
+    const served = Math.max(0, parseInt(servedInput.value || '0', 10) || 0);
+    const nextIdx = leftTbody.querySelectorAll('[data-co-left-row]').length;
+    leftTbody.insertAdjacentHTML('beforeend', buildLeftoverRowHtml({ name: '', perPatron: 1, unitLabel: 'portions', action: 'LEFTOVER' }, nextIdx, cooked, served));
+  });
 
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
@@ -358,7 +391,6 @@ export function showServiceCloseoutModal(ds, onDone) {
     state.transactions = Array.isArray(state.transactions) ? state.transactions : [];
     state.storageTags = Array.isArray(state.storageTags) ? state.storageTags : [];
 
-    // 1. Deduct cooked raw ingredients from Living Stock
     let deductedCount = 0;
     if (doDeduct) {
       form.querySelectorAll('[data-co-deduct-id]').forEach(inp => {
@@ -385,7 +417,6 @@ export function showServiceCloseoutModal(ds, onDone) {
       });
     }
 
-    // 2. Log FIFO Leftovers (Walk-In Cooler, 7-day Use-By) & Cooked Waste
     let savedLeftovers = 0;
     let wasteCount = 0;
     const nowTime = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -438,7 +469,6 @@ export function showServiceCloseoutModal(ds, onDone) {
       }
     });
 
-    // 3. Save closeout metadata & actual served attendance on menuPlan
     mp.served_portions = served;
     mp.status = 'SERVED';
     mp.logged_by = staffName;
@@ -457,7 +487,6 @@ export function showServiceCloseoutModal(ds, onDone) {
       }
     };
 
-    // 4. Re-learn upcoming unpinned planned portions automatically
     const todayStr = localDateStr();
     (state.menuPlan || []).forEach(m => {
       if (!m || !m.service_date || m.service_date < todayStr) return;

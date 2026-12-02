@@ -1,7 +1,7 @@
 // js/views/prep.js — Next-Day Prep Pulls, Kitchen Scaling & Stored Leftovers FIFO
 
 import { LOCATIONS, localDateStr, dLabel, esc, fmtNum, formatKitchenAmt, normStockUnit } from '../utils.js';
-import { state, predictedPortions } from '../state.js';
+import { state, predictedPortions , dedupeMenuPlanEntries } from '../state.js';
 
 function formatPracticalPull(stockAmt, rawUnit, kitchenAmt) {
   const unitLbl = normStockUnit(rawUnit);
@@ -38,22 +38,21 @@ function formatPracticalPull(stockAmt, rawUnit, kitchenAmt) {
 
 export function renderPrep(main) {
   const today = localDateStr();
-  const todayMeal = state.menuPlan.find(m => m.service_date === today && m.status !== 'CLOSED' && (m.recipe_id || m.custom_title));
+  const todayMeal = dedupeMenuPlanEntries(state.menuPlan).find(m => m.service_date === today && m.status !== 'CLOSED' && (m.recipe_id || m.custom_title));
   const todayRec = todayMeal && todayMeal.recipe_id ? state.recipes.find(r => r.id === todayMeal.recipe_id) : null;
   const todayPortions = todayMeal ? (todayMeal.planned_portions || predictedPortions(today)) : 0;
-  const todayScale = todayRec ? (todayPortions / (todayRec.base_servings || 65)) : 1;
+  const todayScale = todayRec ? (todayPortions / (todayRec.base_servings || 40)) : 1;
   const todayIngs = (todayMeal && todayRec) ? (todayRec.ingredients || []).map(g => {
-    const x = g.inv_id ? state.items.find(i => i.id === g.inv_id) : null;
+    const x = (g.inv_id || g.item_id) ? state.items.find(i => i.id === (g.inv_id || g.item_id)) : null;
     const stockAmt = x ? (g.per100 ? (g.per100 * todayPortions) / 100 : ((g.qty || 0) * todayScale)) : 0;
     return { name: g.name, kitchenAmt: formatKitchenAmt((g.qty || 0) * todayScale, g.unit), item: x, stockAmt };
   }) : [];
 
-  const nextMeal = state.menuPlan
-    .filter(m => m.service_date > today && m.status !== 'CLOSED' && (m.recipe_id || m.custom_title))
+  const nextMeal = dedupeMenuPlanEntries(state.menuPlan).filter(m => m.service_date > today && m.status !== 'CLOSED' && (m.recipe_id || m.custom_title))
     .sort((a, b) => a.service_date.localeCompare(b.service_date))[0];
   const rec = nextMeal && nextMeal.recipe_id ? state.recipes.find(r => r.id === nextMeal.recipe_id) : null;
   const targetPortions = nextMeal ? (nextMeal.planned_portions || predictedPortions(nextMeal.service_date)) : 65;
-  const scaleFactor = rec ? (targetPortions / (rec.base_servings || 65)) : 1;
+  const scaleFactor = rec ? (targetPortions / (rec.base_servings || 40)) : 1;
 
   const byLoc = {};
   LOCATIONS.forEach(l => { byLoc[l] = []; });
@@ -62,7 +61,7 @@ export function renderPrep(main) {
   if (nextMeal && rec) {
     (rec.ingredients || []).forEach(g => {
       const kitchenAmt = formatKitchenAmt((g.qty || 0) * scaleFactor, g.unit);
-      const x = g.inv_id ? state.items.find(i => i.id === g.inv_id) : null;
+      const x = (g.inv_id || g.item_id) ? state.items.find(i => i.id === (g.inv_id || g.item_id)) : null;
       if (x) {
         const stockAmt = g.per100 ? (g.per100 * targetPortions) / 100 : ((g.qty || 0) * scaleFactor);
         (byLoc[x.location] = byLoc[x.location] || []).push({
@@ -100,6 +99,7 @@ export function renderPrep(main) {
         if (!todayMeal) return alertHtml;
         const alreadyDeducted = Boolean(todayMeal.prep_deducted);
         return alertHtml + `<div class="kms-card p-3.5 border-l-4 border-l-emerald-600 space-y-2 print-keep">
+        <div class="kms-simple-3step-guide p-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-700 no-print"><strong>Simple Daily Rule:</strong> 1. Cook from today&rsquo;s list &rarr; 2. Serve &amp; count patrons &rarr; 3. Click <strong>After Lunch: Closeout Stock &amp; Leftovers</strong> once at 12:30 PM. Living Stock, Walk-In Leftovers, and Forecasting all update together.</div>
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800">Today's Active Service Production &bull; ${dLabel(today)}</div>
@@ -107,7 +107,13 @@ export function renderPrep(main) {
             </div>
             ${todayIngs.some(i => i.item && i.stockAmt > 0) ? (alreadyDeducted
               ? '<span class="px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-900 text-xs font-bold">Today\'s Prep Deducted from Stock</span>'
-              : `<button type="button" data-deduct-today-prep="${esc(todayMeal.id)}" class="kms-btn-primary px-3 py-1.5 text-xs font-bold no-print">1-Click Deduct Today's Prep from Stock</button>`) : ''}
+              : `${(() => {
+    const _cm = todayMeal && todayMeal.prep_checked_items && todayMeal.prep_checked_items._closeout;
+    const _done = Boolean((todayMeal && todayMeal.prep_deducted) || (_cm && _cm.deducted));
+    return _done
+      ? `<button type="button" data-mp-closeout="${esc(today)}" class="px-3.5 py-1.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-xs font-extrabold border border-emerald-300 no-print">✓ Closed Out${_cm ? ` (Cooked ${_cm.cooked_portions} · Served ${_cm.served_portions} · ${_cm.leftover_portions} Left)` : ''}</button>`
+      : `<button type="button" data-mp-closeout="${esc(today)}" class="px-3.5 py-1.5 rounded-lg bg-[#b3122b] hover:bg-[#991b1b] text-white text-xs font-extrabold shadow no-print">After Lunch (12:30 PM): Closeout Stock &amp; Leftovers</button>`;
+  })()}`) : ''}
           </div>
           ${todayIngs.length ? `<div class="flex flex-wrap gap-1.5 text-xs pt-1">${todayIngs.map(i => {
     const disp = i.item ? formatPracticalPull(i.stockAmt, i.item.unit, i.kitchenAmt).primaryDisplay : esc(i.kitchenAmt);
