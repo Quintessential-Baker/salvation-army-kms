@@ -1,14 +1,16 @@
-// js/menu_suggestions.js — Smart Menu Suggestion Engine (FIFO, Living Stock, Attendance Trends & Order Impact)
+// js/menu_suggestions.js — Dedicated Smart Menu Planner Tab (Current Menu Commitments, FIFO Stock, Trends & Order Impact)
 import {
-  localDateStr, addDays, dLabel, serviceDaysBetween,
+  localDateStr, dLabel, serviceDaysBetween,
   getFederalHoliday, esc, fmtNum, uid
 } from './utils.js';
 import {
   state, getActiveUser, isMgmtOrHigher, isStaffOrHigher,
   getForecastMetrics, forecastWeekday, predictedPortions,
-  onOrderQty, getCatalogMetaForItem, syncAdaptivePars,
+  demandForDays, onOrderQty, getCatalogMetaForItem, syncAdaptivePars,
   saveState, logActivity
 } from './state.js';
+
+const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
 function getMonthChoices() {
   const now = new Date();
@@ -30,12 +32,34 @@ function getMonthServiceDays(ym) {
   return serviceDaysBetween(start, end).filter(ds => !getFederalHoliday(ds));
 }
 
-function buildFifoPriorityItems() {
+function getCommittedStockForActiveMenus(targetYm) {
   const today = localDateStr();
-  const items = (state.items || []).filter(i => i && !i.discontinued && Number(i.on_hand || 0) > 0);
+  const [y, m] = String(targetYm).split('-').map(Number);
+  const lastDay = new Date(y, m, 0).getDate();
+  const targetEnd = `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+  const horizonEnd = targetEnd > today ? targetEnd : today;
+
+  // All upcoming planned meals from today through the end of the target planning month
+  const upcomingPlannedDates = (state.menuPlan || [])
+    .filter(mp => mp && mp.service_date >= today && mp.service_date <= horizonEnd && mp.status !== 'SERVED' && mp.status !== 'CLOSED' && mp.recipe_id)
+    .map(mp => mp.service_date);
+
+  const uniqueDates = Array.from(new Set(upcomingPlannedDates));
+  const committedMap = demandForDays(uniqueDates);
+  const committedItemCount = Object.values(committedMap).filter(v => Number(v || 0) > 0).length;
+
+  return {
+    plannedMealCount: uniqueDates.length,
+    committedMap,
+    committedItemCount
+  };
+}
+
+function buildFifoPriorityItems(committedMap) {
+  const today = localDateStr();
+  const items = (state.items || []).filter(i => i && !i.discontinued);
   const expByItemId = {};
 
-  // Check incoming RECEIVE transactions for earliest expiration dates
   (state.transactions || []).forEach(t => {
     if (!t || !t.item_id || !t.exp_date || t.cleared) return;
     const ds = String(t.exp_date).slice(0, 10);
@@ -44,18 +68,24 @@ function buildFifoPriorityItems() {
     }
   });
 
-  // Also check active storage tags by name match
   const activeTags = (state.storageTags || []).filter(t => t && t.status === 'STORED' && t.use_by_date);
 
   return items.map(it => {
+    const onHand = round2(it.on_hand || 0);
+    const inTransit = round2(onOrderQty(it.id) || 0);
+    const committed = round2(committedMap[it.id] || 0);
+    const projectedRemaining = Math.max(0, round2(onHand + inTransit - committed));
+
+    // If current planned meals will already consume this item, do not flag it as surplus to use up
+    if (projectedRemaining <= 0.01) return null;
+
     const meta = getCatalogMetaForItem(it);
     const isPerishable = /produce|dairy|milk|deli|fresh|cooler/i.test((meta.cat || '') + ' ' + (it.location || ''));
     const expDate = expByItemId[it.id] || '';
     const daysToExp = expDate ? Math.round((new Date(expDate + 'T12:00:00') - new Date(today + 'T12:00:00')) / 86400000) : null;
     const tagMatch = activeTags.find(t => String(t.item_name || '').toLowerCase().includes(String(it.name || '').toLowerCase()));
-    const onHand = Number(it.on_hand || 0);
     const par = Number(it.par || 0);
-    const surplusRatio = par > 0 ? onHand / par : (onHand >= 2 ? 1.5 : 1);
+    const surplusRatio = par > 0 ? projectedRemaining / par : (projectedRemaining >= 2 ? 1.5 : 1);
 
     let urgency = 0;
     let badge = '';
@@ -68,20 +98,25 @@ function buildFifoPriorityItems() {
     } else if (isPerishable) {
       urgency += 20;
       badge = 'Perishable FIFO';
-    } else if (surplusRatio >= 1.5 || onHand >= 4) {
+    } else if (surplusRatio >= 1.5 || projectedRemaining >= 4) {
       urgency += 15;
-      badge = `High Stock (${fmtNum(onHand)} ${it.unit || ''})`;
+      badge = `Surplus (${fmtNum(projectedRemaining)} ${it.unit || ''})`;
     }
 
-    return { item: it, urgency, badge, onHand, expDate, daysToExp };
-  }).filter(x => x.urgency > 0).sort((a, b) => b.urgency - a.urgency);
+    if (urgency <= 0) return null;
+    return { item: it, urgency, badge, onHand, committed, projectedRemaining, expDate, daysToExp };
+  }).filter(Boolean).sort((a, b) => b.urgency - a.urgency);
 }
 
 export function computeSmartMenuSuggestions(targetYm) {
   const today = localDateStr();
   const fc = getForecastMetrics();
   const targetPortions = Math.max(30, Math.round(fc.avgRecent || predictedPortions(today) || 65));
-  const fifoList = buildFifoPriorityItems();
+
+  const commitment = getCommittedStockForActiveMenus(targetYm);
+  const { committedMap, plannedMealCount, committedItemCount } = commitment;
+
+  const fifoList = buildFifoPriorityItems(committedMap);
   const fifoMap = {};
   fifoList.forEach(f => { fifoMap[f.item.id] = f; });
 
@@ -92,11 +127,10 @@ export function computeSmartMenuSuggestions(targetYm) {
     return !mp || (mp.status !== 'CLOSED' && !mp.recipe_id && !mp.custom_title);
   });
 
-  // Track historical attendance & recency per recipe
   const histByRec = {};
   existingPlan.forEach(m => {
     if (!m || !m.recipe_id) return;
-    if (!histByRec[m.recipe_id]) histByRec[m.recipe_id] = { servedSum: 0, servedCnt: 0, lastDate: '', inTargetMonth: 0 };
+    if (!histByRec[m.recipe_id]) histByRec[m.recipe_id] = { servedSum: 0, servedCnt: 0, lastDate: '', inTargetMonth: 0, upcomingCount: 0 };
     const h = histByRec[m.recipe_id];
     if (m.status === 'SERVED' && Number(m.served_portions || 0) > 0) {
       h.servedSum += Number(m.served_portions);
@@ -104,6 +138,7 @@ export function computeSmartMenuSuggestions(targetYm) {
     }
     if (m.service_date && (!h.lastDate || m.service_date > h.lastDate)) h.lastDate = m.service_date;
     if (String(m.service_date || '').startsWith(targetYm)) h.inTargetMonth++;
+    if (m.service_date >= today && m.status !== 'CLOSED' && m.status !== 'SERVED') h.upcomingCount++;
   });
 
   const recipes = (state.recipes || []).filter(r => r && r.name);
@@ -122,18 +157,22 @@ export function computeSmartMenuSuggestions(targetYm) {
       const it = (state.items || []).find(x => x.id === g.inv_id && !x.discontinued);
       if (!it) return;
       const needed = g.per100
-        ? Math.round(((Number(g.per100) * targetPortions) / 100) * 100) / 100
-        : Math.round((Number(g.qty || 0) * scale) * 100) / 100;
-      const avail = Math.round((Number(it.on_hand || 0) + Number(onOrderQty(it.id) || 0)) * 100) / 100;
+        ? round2((Number(g.per100) * targetPortions) / 100)
+        : round2(Number(g.qty || 0) * scale);
 
-      if (avail >= needed) {
+      // Subtract ingredients already committed to currently planned meals!
+      const rawAvail = round2(Number(it.on_hand || 0) + Number(onOrderQty(it.id) || 0));
+      const committed = round2(committedMap[it.id] || 0);
+      const projectedAvail = Math.max(0, round2(rawAvail - committed));
+
+      if (projectedAvail >= needed) {
         coveredCount++;
         if (fifoMap[it.id]) {
           fifoScore += fifoMap[it.id].urgency;
-          usesFifo.push({ name: it.name, badge: fifoMap[it.id].badge, onHand: it.on_hand, unit: it.unit });
+          usesFifo.push({ name: it.name, badge: fifoMap[it.id].badge, projectedRemaining: projectedAvail, unit: it.unit });
         }
       } else {
-        const deficit = Math.round((needed - avail) * 100) / 100;
+        const deficit = round2(needed - projectedAvail);
         const meta = getCatalogMetaForItem(it);
         const packQty = Math.max(1, Number(meta.packQty || 1));
         const orderQty = Math.max(1, Math.ceil(deficit / packQty));
@@ -141,17 +180,18 @@ export function computeSmartMenuSuggestions(targetYm) {
           itemId: it.id,
           name: it.name,
           deficit,
+          committed,
           baseUnit: it.unit || meta.baseUnit || 'ea',
           orderQty,
           orderUnit: meta.orderUnit || it.unit || 'cs',
           vendor: meta.vendor || 'Jordan Banana',
-          estCost: Math.round(orderQty * Number(meta.casePrice || meta.unitPrice || it.unit_price || 0) * 100) / 100
+          estCost: round2(orderQty * Number(meta.casePrice || meta.unitPrice || it.unit_price || 0))
         });
       }
     });
 
     const coveragePct = linked.length ? Math.round((coveredCount / linked.length) * 100) : 50;
-    const h = histByRec[rec.id] || { servedSum: 0, servedCnt: 0, lastDate: '', inTargetMonth: 0 };
+    const h = histByRec[rec.id] || { servedSum: 0, servedCnt: 0, lastDate: '', inTargetMonth: 0, upcomingCount: 0 };
     const avgServed = h.servedCnt > 0 ? Math.round(h.servedSum / h.servedCnt) : 0;
     const mealMult = typeof fc.mealFactor === 'function' ? Number(fc.mealFactor(rec.id) || 1) : 1;
 
@@ -168,12 +208,15 @@ export function computeSmartMenuSuggestions(targetYm) {
       popLabel = 'Fresh Rotation';
     }
 
-    // Variety bonus: prefer recipes not already scheduled in the target month
-    const varietyScore = h.inTargetMonth === 0 ? 10 : Math.max(0, 6 - h.inTargetMonth * 3);
+    // Variety bonus: prefer recipes not already scheduled in target month or immediately upcoming
+    const varietyScore = h.inTargetMonth === 0
+      ? (h.upcomingCount === 0 ? 10 : 7)
+      : Math.max(0, 5 - h.inTargetMonth * 3);
+
     const stockScore = Math.round((coveragePct / 100) * 40);
     const fifoPoints = Math.min(30, Math.round(fifoScore * 0.6));
     const totalScore = Math.min(100, stockScore + fifoPoints + popScore + varietyScore);
-    const estOrderTotal = Math.round(needsOrder.reduce((s, n) => s + Number(n.estCost || 0), 0) * 100) / 100;
+    const estOrderTotal = round2(needsOrder.reduce((s, n) => s + Number(n.estCost || 0), 0));
 
     return {
       rec,
@@ -185,11 +228,21 @@ export function computeSmartMenuSuggestions(targetYm) {
       popLabel,
       avgServed,
       inTargetMonth: h.inTargetMonth,
+      upcomingCount: h.upcomingCount,
       lastDate: h.lastDate
     };
   }).sort((a, b) => b.totalScore - a.totalScore);
 
-  return { targetYm, targetPortions, fifoList, serviceDays, openDays, scored };
+  return {
+    targetYm,
+    targetPortions,
+    plannedMealCount,
+    committedItemCount,
+    fifoList,
+    serviceDays,
+    openDays,
+    scored
+  };
 }
 
 function assignRecipeToDate(recipeId, ds) {
@@ -209,7 +262,7 @@ function assignRecipeToDate(recipeId, ds) {
     served_portions: null,
     status: 'PLANNED',
     circumstance: 'Normal Day',
-    note: 'Scheduled via Smart Menu Suggestions',
+    note: 'Scheduled via Smart Menu Planner',
     logged_by: (user && user.name) || 'Staff'
   };
   if (idx !== -1) state.menuPlan[idx] = { ...state.menuPlan[idx], ...entry };
@@ -217,107 +270,160 @@ function assignRecipeToDate(recipeId, ds) {
   return true;
 }
 
-export function renderSmartMenuPanel(host) {
-  if (!host) return;
+export function renderSmartMenuView(main) {
+  if (!main) return;
   const months = getMonthChoices();
   if (!state._smartMenuMonth) state._smartMenuMonth = months[1].ym; // Default to Next Month
   const targetYm = state._smartMenuMonth;
-  const collapsed = Boolean(state._smartMenuCollapsed);
+  const filterMode = state._smartMenuFilter || 'ALL';
   const isMgr = isMgmtOrHigher();
   const canEdit = isStaffOrHigher();
 
   const data = computeSmartMenuSuggestions(targetYm);
   const monthObj = months.find(m => m.ym === targetYm) || months[1];
   const readyNowCount = data.scored.filter(s => s.needsOrder.length === 0).length;
+  const fifoMatchCount = data.scored.filter(s => s.usesFifo.length > 0).length;
 
-  host.innerHTML = `
-    <div class="kms-card p-4 border-l-4 border-l-[#b3122b] space-y-3 no-print">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="tag tag-OK">Smart Menu Engine</span>
-            <h3 class="text-sm font-black text-[#1b365d]">Next-Month Suggestions: FIFO Stock, Popularity &amp; Order Impact</h3>
+  const visibleList = data.scored.filter(s => {
+    if (filterMode === 'READY') return s.needsOrder.length === 0;
+    if (filterMode === 'FIFO') return s.usesFifo.length > 0;
+    if (filterMode === 'POPULAR') return s.popLabel === 'Crowd Favorite' || s.avgServed > 0;
+    return true;
+  });
+
+  main.innerHTML = `
+    <div class="space-y-4">
+      <!-- Unified Salvation Army Smart Menu Planner Hero Banner -->
+      <div class="rounded-xl border-2 border-[#1b365d] overflow-hidden shadow-sm">
+        <div class="sa-hero-banner px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-lg bg-[#b3122b] text-white flex items-center justify-center font-black text-base shadow shrink-0">SA</div>
+            <div class="min-w-0">
+              <div class="text-[10px] font-bold uppercase tracking-widest text-amber-300">The Salvation Army &bull; Butler, PA &bull; Adaptive Menu Planning</div>
+              <h2 class="text-base sm:text-lg font-black tracking-tight leading-tight">Smart Menu Planner &amp; FIFO Suggestions</h2>
+              <div class="text-xs text-white/85 mt-0.5">Subtracts ingredients already committed to your current menu before recommending what to cook next.</div>
+            </div>
           </div>
-          <p class="text-[11px] opacity-75 mt-0.5">
-            Ranks recipes by current Living Stock coverage, FIFO/surplus items to use up, and past attendance trends for <strong>${esc(monthObj.label)}</strong> (${data.openDays.length} open service day${data.openDays.length === 1 ? '' : 's'}).
-          </p>
-        </div>
-        <div class="flex flex-wrap items-center gap-1.5">
-          <select id="smart-menu-month-sel" class="kms-input text-xs font-bold py-1">
-            ${months.map(m => `<option value="${m.ym}" ${m.ym === targetYm ? 'selected' : ''}>${esc(m.label)}${m.isNext ? ' (Next Month)' : ''}</option>`).join('')}
-          </select>
-          ${canEdit && data.openDays.length > 0 ? `<button type="button" id="btn-smart-autofill-month" class="kms-btn-primary px-3 py-1.5 text-xs">Auto-Fill ${data.openDays.length} Open Days</button>` : ''}
-          <button type="button" id="btn-smart-go-orders" class="kms-btn-navy px-3 py-1.5 text-xs">Review Orders &rarr;</button>
-          <button type="button" id="btn-smart-toggle" class="kms-btn-alt px-2.5 py-1.5 text-xs">${collapsed ? 'Expand' : 'Hide'}</button>
+          <div class="flex flex-wrap items-center gap-2 no-print">
+            <select id="smart-menu-month-sel" class="px-2.5 py-1.5 rounded-lg bg-white text-slate-900 text-xs font-bold border border-slate-300">
+              ${months.map(m => `<option value="${m.ym}" ${m.ym === targetYm ? 'selected' : ''}>${esc(m.label)}${m.isNext ? ' (Next Month)' : ''}</option>`).join('')}
+            </select>
+            ${canEdit && data.openDays.length > 0 ? `<button type="button" id="btn-smart-autofill-month" class="kms-btn-primary px-3 py-1.5 text-xs">Auto-Fill ${data.openDays.length} Open Days</button>` : ''}
+            <button type="button" id="btn-smart-go-menu" class="px-3 py-1.5 rounded-lg bg-white text-[#1b365d] text-xs font-extrabold shadow hover:bg-slate-100">Current Menu &rarr;</button>
+          </div>
         </div>
       </div>
 
-      ${collapsed ? '' : `
-        <!-- FIFO & Surplus Stock Radar -->
-        ${data.fifoList.length ? `
-          <div class="p-2.5 rounded-lg border border-amber-200 bg-amber-50/50 space-y-1.5">
-            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-              <span class="font-extrabold uppercase tracking-wider text-amber-900">Living Stock to Use First (FIFO &amp; High Stock)</span>
-              <span class="font-bold text-emerald-800">${readyNowCount} recipe${readyNowCount === 1 ? '' : 's'} ready with zero ordering</span>
-            </div>
-            <div class="flex flex-wrap gap-1.5">
-              ${data.fifoList.slice(0, 10).map(f => `
-                <span class="px-2 py-0.5 rounded-full bg-white border border-amber-300 text-[11px] font-semibold text-slate-800">
-                  <strong>${esc(f.item.name)}</strong> (${fmtNum(f.onHand)} ${esc(f.item.unit || '')}) &middot; <span class="text-[#b3122b]">${esc(f.badge)}</span>
-                </span>
-              `).join('')}
-            </div>
-          </div>
-        ` : ''}
-
-        <!-- Top Ranked Recipe Cards -->
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
-          ${data.scored.slice(0, 9).map(s => {
-            const zeroOrder = s.needsOrder.length === 0;
-            return `
-              <div class="p-3 rounded-xl border border-[var(--line)] bg-[var(--card)] flex flex-col justify-between gap-2.5 text-xs">
-                <div class="space-y-1.5">
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="font-extrabold text-[#1b365d] leading-snug">${esc(s.rec.name)}</div>
-                    <span class="px-2 py-0.5 rounded-full font-black text-[10px] shrink-0 ${s.totalScore >= 80 ? 'bg-emerald-100 text-emerald-800' : 'bg-[#1b365d]/10 text-[#1b365d]'}">${s.totalScore}% match</span>
-                  </div>
-                  <div class="flex flex-wrap items-center gap-1">
-                    <span class="tag ${zeroOrder ? 'tag-OK' : 'tag-LOW'}">${zeroOrder ? '100% In Stock' : `${s.coveragePct}% In Stock`}</span>
-                    <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">${esc(s.popLabel)}</span>
-                    ${s.inTargetMonth > 0 ? `<span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 text-[10px] font-bold">Planned &times;${s.inTargetMonth}</span>` : ''}
-                  </div>
-
-                  ${s.usesFifo.length ? `
-                    <div class="text-[11px] text-emerald-800 leading-snug">
-                      <strong>Uses FIFO/Stock:</strong> ${s.usesFifo.slice(0, 3).map(u => esc(u.name)).join(', ')}${s.usesFifo.length > 3 ? ` +${s.usesFifo.length - 3}` : ''}
-                    </div>
-                  ` : ''}
-
-                  ${zeroOrder ? `
-                    <div class="text-[11px] opacity-75">No vendor order needed at ~${data.targetPortions} portions.</div>
-                  ` : `
-                    <div class="text-[11px] text-amber-900 leading-snug">
-                      <strong>To Order (${s.needsOrder.length}):</strong>
-                      ${s.needsOrder.slice(0, 2).map(n => `${esc(n.name)} (${n.orderQty} ${esc(n.orderUnit)})`).join(', ')}${s.needsOrder.length > 2 ? ` +${s.needsOrder.length - 2} more` : ''}${isMgr && s.estOrderTotal > 0 ? ` &middot; <strong>~$${s.estOrderTotal.toFixed(2)}</strong>` : ''}
-                    </div>
-                  `}
-                </div>
-
-                ${canEdit ? `
-                  <div class="pt-2 border-t border-[var(--line)] flex items-center gap-1.5">
-                    ${data.openDays.length ? `
-                      <select data-smart-date-for="${esc(s.rec.id)}" class="kms-input flex-1 text-[11px] py-1">
-                        ${data.openDays.slice(0, 12).map(ds => `<option value="${ds}">${esc(dLabel(ds))}</option>`).join('')}
-                      </select>
-                      <button type="button" data-smart-assign="${esc(s.rec.id)}" class="kms-btn-navy px-2.5 py-1 text-[11px] shrink-0">+ Plan</button>
-                    ` : `<span class="text-[11px] opacity-65">All ${esc(monthObj.label)} service days are planned.</span>`}
-                  </div>
-                ` : ''}
-              </div>
-            `;
-          }).join('')}
+      <!-- 4-Card Live Planning Intelligence Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="kms-card p-3.5 border-t-4 border-t-[#1b365d]">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider opacity-70">Current Menu Accounted For</div>
+          <div class="text-base font-black text-[#1b365d] mt-0.5">${data.plannedMealCount} Planned Meal${data.plannedMealCount === 1 ? '' : 's'}</div>
+          <div class="text-[11px] opacity-75 mt-0.5">${data.committedItemCount} stock item${data.committedItemCount === 1 ? '' : 's'} reserved before next-month math</div>
         </div>
-      `}
+
+        <div class="kms-card p-3.5 border-t-4 border-t-emerald-600">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider opacity-70">Zero-Order Recipes Ready</div>
+          <div class="text-base font-black text-emerald-700 mt-0.5">${readyNowCount} of ${data.scored.length}</div>
+          <div class="text-[11px] opacity-75 mt-0.5">100% covered by projected leftover stock</div>
+        </div>
+
+        <div class="kms-card p-3.5 border-t-4 border-t-amber-500">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider opacity-70">Projected FIFO / Surplus</div>
+          <div class="text-base font-black text-amber-800 mt-0.5">${data.fifoList.length} Item${data.fifoList.length === 1 ? '' : 's'}</div>
+          <div class="text-[11px] opacity-75 mt-0.5">Still on shelf after current menu finishes</div>
+        </div>
+
+        <div class="kms-card p-3.5 border-t-4 border-t-[#b3122b]">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider opacity-70">${esc(monthObj.label)} Schedule</div>
+          <div class="text-base font-black text-[#b3122b] mt-0.5">${data.openDays.length} Open Day${data.openDays.length === 1 ? '' : 's'}</div>
+          <div class="text-[11px] opacity-75 mt-0.5">${data.serviceDays.length - data.openDays.length} of ${data.serviceDays.length} service days planned</div>
+        </div>
+      </div>
+
+      <!-- Projected FIFO & Surplus Stock Radar (After Current Menu Commitments) -->
+      <div class="kms-card p-4 space-y-2.5 border-l-4 border-l-amber-500">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-amber-900">Living Stock to Use First (Projected After Current Menu)</h3>
+            <p class="text-[11px] opacity-75">Items already spoken for by your current menu have been deducted so only true remaining FIFO/surplus stock appears here.</p>
+          </div>
+          <button type="button" id="btn-smart-go-orders" class="kms-btn-navy px-3 py-1.5 text-xs no-print">Review 30-Day Orders &rarr;</button>
+        </div>
+        ${data.fifoList.length ? `
+          <div class="flex flex-wrap gap-1.5">
+            ${data.fifoList.slice(0, 14).map(f => `
+              <span class="px-2.5 py-1 rounded-full bg-amber-50/70 border border-amber-300 text-[11px] font-semibold text-slate-800">
+                <strong>${esc(f.item.name)}</strong>: ${fmtNum(f.projectedRemaining)} ${esc(f.item.unit || '')} free${f.committed > 0 ? ` <span class="opacity-65">(${fmtNum(f.committed)} reserved)</span>` : ''} &middot; <span class="text-[#b3122b]">${esc(f.badge)}</span>
+              </span>
+            `).join('')}
+          </div>
+        ` : '<p class="text-xs opacity-70">No excess perishable or surplus stock projected after the current menu finishes.</p>'}
+      </div>
+
+      <!-- Filter Bar + Ranked Recipe Suggestions Grid -->
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5 no-print">
+            <button type="button" data-smart-filter="ALL" class="px-3 py-1 rounded-lg text-xs font-bold border ${filterMode === 'ALL' ? 'bg-[#1b365d] text-white border-[#1b365d]' : 'kms-btn-alt'}">All Recipes (${data.scored.length})</button>
+            <button type="button" data-smart-filter="READY" class="px-3 py-1 rounded-lg text-xs font-bold border ${filterMode === 'READY' ? 'bg-emerald-700 text-white border-emerald-700' : 'kms-btn-alt'}">100% In Stock (${readyNowCount})</button>
+            <button type="button" data-smart-filter="FIFO" class="px-3 py-1 rounded-lg text-xs font-bold border ${filterMode === 'FIFO' ? 'bg-amber-600 text-white border-amber-600' : 'kms-btn-alt'}">Clears FIFO/Surplus (${fifoMatchCount})</button>
+            <button type="button" data-smart-filter="POPULAR" class="px-3 py-1 rounded-lg text-xs font-bold border ${filterMode === 'POPULAR' ? 'bg-[#b3122b] text-white border-[#b3122b]' : 'kms-btn-alt'}">Popular &amp; Tested</button>
+          </div>
+          <span class="text-[11px] opacity-75">Calculated at ~<strong>${data.targetPortions}</strong> forecasted portions/day</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          ${visibleList.length === 0
+            ? '<div class="kms-card p-6 text-center text-xs opacity-75 md:col-span-2 lg:col-span-3">No recipes match this filter. Try switching back to <strong>All Recipes</strong>.</div>'
+            : visibleList.map(s => {
+                const zeroOrder = s.needsOrder.length === 0;
+                return `
+                  <div class="kms-card p-3.5 flex flex-col justify-between gap-3 text-xs">
+                    <div class="space-y-2">
+                      <div class="flex items-start justify-between gap-2">
+                        <div class="font-extrabold text-sm text-[#1b365d] leading-snug">${esc(s.rec.name)}</div>
+                        <span class="px-2 py-0.5 rounded-full font-black text-[10px] shrink-0 ${s.totalScore >= 80 ? 'bg-emerald-100 text-emerald-800' : 'bg-[#1b365d]/10 text-[#1b365d]'}">${s.totalScore}% match</span>
+                      </div>
+
+                      <div class="flex flex-wrap items-center gap-1">
+                        <span class="tag ${zeroOrder ? 'tag-OK' : 'tag-LOW'}">${zeroOrder ? '100% Free In Stock' : `${s.coveragePct}% Free In Stock`}</span>
+                        <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">${esc(s.popLabel)}</span>
+                        ${s.inTargetMonth > 0 ? `<span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 text-[10px] font-bold">In ${esc(monthObj.label.split(' ')[0])} &times;${s.inTargetMonth}</span>` : ''}
+                        ${s.upcomingCount > 0 && s.inTargetMonth === 0 ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">On Current Menu</span>` : ''}
+                      </div>
+
+                      ${s.usesFifo.length ? `
+                        <div class="p-2 rounded-lg bg-emerald-50/60 border border-emerald-200/80 text-[11px] text-emerald-900 leading-snug">
+                          <strong>Uses Surplus/FIFO:</strong> ${s.usesFifo.slice(0, 3).map(u => esc(u.name)).join(', ')}${s.usesFifo.length > 3 ? ` +${s.usesFifo.length - 3}` : ''}
+                        </div>
+                      ` : ''}
+
+                      ${zeroOrder ? `
+                        <div class="text-[11px] opacity-75">Zero vendor ordering needed even after current menu commitments.</div>
+                      ` : `
+                        <div class="p-2 rounded-lg bg-amber-50/50 border border-amber-200/80 text-[11px] text-amber-950 leading-snug">
+                          <strong>Would Need to Order (${s.needsOrder.length}):</strong>
+                          ${s.needsOrder.slice(0, 2).map(n => `${esc(n.name)} (${n.orderQty} ${esc(n.orderUnit)})`).join(', ')}${s.needsOrder.length > 2 ? ` +${s.needsOrder.length - 2} more` : ''}${isMgr && s.estOrderTotal > 0 ? ` &middot; <strong>~$${s.estOrderTotal.toFixed(2)}</strong>` : ''}
+                        </div>
+                      `}
+                    </div>
+
+                    ${canEdit ? `
+                      <div class="pt-2.5 border-t border-[var(--line)] flex items-center gap-1.5 no-print">
+                        ${data.openDays.length ? `
+                          <select data-smart-date-for="${esc(s.rec.id)}" class="kms-input flex-1 text-[11px] py-1">
+                            ${data.openDays.slice(0, 15).map(ds => `<option value="${ds}">${esc(dLabel(ds))}</option>`).join('')}
+                          </select>
+                          <button type="button" data-smart-assign="${esc(s.rec.id)}" class="kms-btn-navy px-2.5 py-1 text-[11px] shrink-0">+ Plan</button>
+                        ` : `<span class="text-[11px] opacity-65">All ${esc(monthObj.label)} service days are planned.</span>`}
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('')}
+        </div>
+      </div>
     </div>
   `;
 }
@@ -326,38 +432,24 @@ export function initSmartMenuPanelHooks(renderFn, showToastFn) {
   if (window.__kmsSmartMenuHooksWired) return;
   window.__kmsSmartMenuHooksWired = true;
 
-  function ensureHostAndRender() {
-    if (typeof state === 'undefined' || !state || state.isLocked || state.activeTab !== 'menu') return;
-    const main = document.getElementById('app-main');
-    if (!main) return;
-    let host = document.getElementById('kms-smart-menu-host');
-    if (!host) {
-      host = document.createElement('div');
-      host.id = 'kms-smart-menu-host';
-      host.className = 'mb-4';
-      const wrapper = main.firstElementChild;
-      if (wrapper && wrapper.children.length > 1) {
-        wrapper.insertBefore(host, wrapper.children[1]);
-      } else {
-        main.prepend(host);
-      }
-    }
-    renderSmartMenuPanel(host);
-  }
-
   document.addEventListener('change', (e) => {
     if (e.target && e.target.id === 'smart-menu-month-sel') {
       state._smartMenuMonth = e.target.value;
-      const host = document.getElementById('kms-smart-menu-host');
-      if (host) renderSmartMenuPanel(host);
+      if (state.activeTab === 'menu_planner' && typeof renderFn === 'function') renderFn();
     }
   });
 
   document.addEventListener('click', (e) => {
-    if (e.target?.closest?.('#btn-smart-toggle')) {
-      state._smartMenuCollapsed = !state._smartMenuCollapsed;
-      const host = document.getElementById('kms-smart-menu-host');
-      if (host) renderSmartMenuPanel(host);
+    const filterBtn = e.target?.closest?.('[data-smart-filter]');
+    if (filterBtn) {
+      state._smartMenuFilter = filterBtn.getAttribute('data-smart-filter') || 'ALL';
+      if (typeof renderFn === 'function') renderFn();
+      return;
+    }
+
+    if (e.target?.closest?.('#btn-smart-go-menu')) {
+      state.activeTab = 'menu';
+      if (typeof renderFn === 'function') renderFn();
       return;
     }
 
@@ -376,10 +468,10 @@ export function initSmartMenuPanelHooks(renderFn, showToastFn) {
       const ds = sel ? sel.value : '';
       if (assignRecipeToDate(recId, ds)) {
         try { syncAdaptivePars(30); } catch (_) {}
-        logActivity('MENU PLANNED', `Assigned smart suggestion to ${ds}`);
+        logActivity('MENU PLANNED', `Scheduled smart suggestion on ${ds}`);
         saveState();
         if (typeof renderFn === 'function') renderFn();
-        if (typeof showToastFn === 'function') showToastFn(`Scheduled meal on ${dLabel(ds)} and updated adaptive order targets!`);
+        if (typeof showToastFn === 'function') showToastFn(`Scheduled meal on ${dLabel(ds)} and recalculated remaining stock & order targets!`);
       }
       return;
     }
@@ -398,17 +490,7 @@ export function initSmartMenuPanelHooks(renderFn, showToastFn) {
       logActivity('MENU AUTO-FILLED', `Auto-filled ${filled} open service day(s) for ${ym} using FIFO & trend suggestions`);
       saveState();
       if (typeof renderFn === 'function') renderFn();
-      if (typeof showToastFn === 'function') showToastFn(`Auto-filled ${filled} open service days for ${ym}! Click "Review Orders" to check shortages.`);
+      if (typeof showToastFn === 'function') showToastFn(`Auto-filled ${filled} open days for ${ym}! Click "Review 30-Day Orders" to check shortages.`);
     }
   });
-
-  const mainEl = document.getElementById('app-main');
-  if (mainEl) {
-    new MutationObserver(() => {
-      if (state.activeTab === 'menu' && !document.getElementById('kms-smart-menu-host')) {
-        ensureHostAndRender();
-      }
-    }).observe(mainEl, { childList: true });
-  }
-  setTimeout(ensureHostAndRender, 180);
 }

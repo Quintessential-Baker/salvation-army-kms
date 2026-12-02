@@ -1,4 +1,4 @@
-import { initSmartMenuPanelHooks } from './menu_suggestions.js?v=1796212917839';
+import { renderSmartMenuView, initSmartMenuPanelHooks } from './menu_suggestions.js?v=1796213286051';
 import { renderEodCloseout } from './views/eod_closeout.js?v=1796209713729';
 import { showServiceCloseoutModal } from './service_closeout.js?v=1796183671151';
 import {localDateStr, closeModal, LOCATIONS, TEMP_CHECKS, CLEANING_TASKS, STOCK_UNITS, normStockUnit, cleanItemName, addDays, dLabel, parseFlexibleDate, nowStamp, uid, esc, normUnit, formatKitchenFraction, formatKitchenAmt, isAnnouncementActiveToday, showToast, openModal, askConfirm, SHELF_PRESETS, normalizeInventoryItem, serviceDaysBetween, allMonTueWedFriBetween } from './utils.js';
@@ -212,7 +212,7 @@ const NAV_GROUPS = [
     { id: 'records', label: 'Blind Count & Waste' }
   ]},
   { id: 'kitchen', label: 'Kitchen & Menu', tabs: [
-    { id: 'menu', label: 'Menu & Daily Sheet' },
+    { id: 'menu', label: 'Menu & Daily Sheet' }, { id: 'menu_planner', label: 'Smart Menu Planner' },
     { id: 'prep', label: 'Next-Day Prep' },
     { id: 'recipes', label: 'Recipes' }
   ]},
@@ -364,6 +364,7 @@ export function render() {
     case 'orders': renderOrders(main); break;
     case 'receive': renderReceive(main); break;
     case 'menu': renderMenu(main); break;
+    case 'menu_planner': renderSmartMenuView(main); break;
     case 'prep': renderPrep(main); break;
     case 'recipes': renderRecipes(main); break;
     case 'safety': renderSafety(main); break;
@@ -7579,6 +7580,16 @@ document.addEventListener('click', (e) => {
     ],
     "tip": "Logging waste and store-use daily keeps Living Stock accurate all week and makes Friday counts fast."
   },
+  "menu_planner": {
+  "title": "Smart Menu Planner — FIFO, Trends & Order Impact",
+  "summary": "Plan next month's menu using projected remaining Living Stock after subtracting everything already committed to your current menu.",
+  "steps": [
+    "Pick the target month in the top banner and review the Living Stock to Use First (FIFO & Surplus) strip.",
+    "Filter by 100% In Stock, Clears FIFO/Surplus, or Popular & Tested to compare match scores and order impact.",
+    "Click + Plan on individual dates or Auto-Fill Open Days, then click Review 30-Day Orders to check exact shortages."
+  ],
+  "tip": "Every time you schedule a meal here, its ingredients are immediately reserved and your 30-day adaptive order list updates automatically."
+},
   "menu": {
     "title": "Menu & Daily Service Sheet",
     "summary": "Plan Mon/Tue/Wed/Fri hot lunches, check stored leftovers on leftover days, and print daily/weekly/monthly menus.",
