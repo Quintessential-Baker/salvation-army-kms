@@ -1,6 +1,6 @@
 // js/views/forecasting.js — Planned vs. Actual Attendance Log & Portion Forecasting
 import { localDateStr, addDays, dLabel, serviceDaysBetween, allMonTueWedFriBetween, getFederalHoliday, esc } from '../utils.js';
-import { state, getForecastMetrics, forecastWeekday, predictedPortions, isStaffOrHigher , dedupeMenuPlanEntries } from '../state.js';
+import { state, getForecastMetrics, forecastWeekday, predictedPortions, isStaffOrHigher, dedupeMenuPlanEntries } from '../state.js';
 
 let forecastChart = null;
 
@@ -48,21 +48,98 @@ export function renderForecasting(main) {
     };
   };
 
-  // === HISTORICAL LOGGED SERVICES (PLANNED VS ACTUAL) ===
+  // === HISTORICAL LOGGED SERVICES (PAST & TODAY ONLY) ===
   const allLoggedDesc = menuPlan
     .filter(m => m && m.service_date && m.service_date <= today && (m.status === 'SERVED' || m.status === 'CLOSED'))
     .sort((a, b) => b.service_date.localeCompare(a.service_date));
 
-  // Detect any unlogged Mon/Tue/Wed/Fri dates in the past 14 days so gaps (e.g., Nov 20-30) are one click to fill
-  const unloggedRecentDates = allMonTueWedFriBetween(addDays(today, -14), today)
+  const openServedDesc = allLoggedDesc.filter(m => m.status === 'SERVED' && Number(m.served_portions) > 0);
+
+  // Unlogged Mon/Tue/Wed/Fri dates in the past 7 days (1-week window)
+  const weekWindowStart = addDays(today, -7);
+  const weekServiceDates = allMonTueWedFriBetween(weekWindowStart, today);
+  const unloggedRecentDates = weekServiceDates
     .filter(ds => {
       const m = menuPlan.find(x => x.service_date === ds);
-      return !m || (m.status !== 'SERVED' && m.status !== 'CLOSED');
+      return !isClosedEntry(m, ds) && (!m || m.status !== 'SERVED');
     })
     .reverse();
 
-  const openServedDesc = allLoggedDesc.filter(m => m.status === 'SERVED' && Number(m.served_portions) > 0);
-  const recentOpen10 = openServedDesc.slice(0, 10).reverse(); // chronological for chart
+  // Planned vs. Actual History Window: '7d' (Last 1 Week — default), '30d', or 'all'
+  const histRange = state._fcHistRange || '7d';
+  let chartActualRows = [];
+  let tableActualRows = [];
+  let histCaption = '';
+
+  if (histRange === '7d') {
+    const weekEntries = weekServiceDates.map(ds => {
+      const mp = menuPlan.find(x => x.service_date === ds) || null;
+      const closed = isClosedEntry(mp, ds);
+      const served = Boolean(mp && mp.status === 'SERVED' && mp.served_portions != null);
+      const planned = closed ? 0 : ((mp && Number(mp.planned_portions) > 0) ? Number(mp.planned_portions) : calcLearnedPrep(ds, mp).prep);
+      return {
+        service_date: ds,
+        mp,
+        meal: closed ? ((mp && mp.custom_title) || (getFederalHoliday(ds) ? `Closed — ${getFederalHoliday(ds)}` : 'Closed — No Service')) : getMealTitle(mp),
+        planned,
+        actual: closed ? 0 : (served ? Number(mp.served_portions) : null),
+        isClosed: closed,
+        isServed: served,
+        circumstance: (mp && mp.circumstance) || (closed ? 'Holiday / Closed' : 'Normal Day'),
+        note: (mp && mp.note) || ''
+      };
+    });
+    chartActualRows = weekEntries.filter(r => !r.isClosed);
+    tableActualRows = [...weekEntries].reverse();
+    histCaption = `Past 1 Week (${dLabel(weekWindowStart)} – ${dLabel(today)})`;
+  } else if (histRange === '30d') {
+    const cut30 = addDays(today, -30);
+    const open30 = openServedDesc.filter(m => m.service_date >= cut30).reverse();
+    chartActualRows = open30.map(m => ({
+      service_date: m.service_date,
+      mp: m,
+      meal: getMealTitle(m),
+      planned: Number(m.planned_portions || 0),
+      actual: Number(m.served_portions || 0),
+      isClosed: false,
+      isServed: true
+    }));
+    tableActualRows = allLoggedDesc.filter(m => m.service_date >= cut30).map(m => ({
+      service_date: m.service_date,
+      mp: m,
+      meal: getMealTitle(m),
+      planned: m.status === 'CLOSED' ? 0 : Number(m.planned_portions || 0),
+      actual: m.status === 'CLOSED' ? 0 : Number(m.served_portions || 0),
+      isClosed: m.status === 'CLOSED',
+      isServed: m.status === 'SERVED',
+      circumstance: m.circumstance || 'Normal Day',
+      note: m.note || ''
+    }));
+    histCaption = `Last 30 Days (${chartActualRows.length} open service days)`;
+  } else {
+    const recent20 = openServedDesc.slice(0, 20).reverse();
+    chartActualRows = recent20.map(m => ({
+      service_date: m.service_date,
+      mp: m,
+      meal: getMealTitle(m),
+      planned: Number(m.planned_portions || 0),
+      actual: Number(m.served_portions || 0),
+      isClosed: false,
+      isServed: true
+    }));
+    tableActualRows = allLoggedDesc.slice(0, 30).map(m => ({
+      service_date: m.service_date,
+      mp: m,
+      meal: getMealTitle(m),
+      planned: m.status === 'CLOSED' ? 0 : Number(m.planned_portions || 0),
+      actual: m.status === 'CLOSED' ? 0 : Number(m.served_portions || 0),
+      isClosed: m.status === 'CLOSED',
+      isServed: m.status === 'SERVED',
+      circumstance: m.circumstance || 'Normal Day',
+      note: m.note || ''
+    }));
+    histCaption = `Last ${chartActualRows.length} logged open services`;
+  }
 
   // Forecast Accuracy KPI (average absolute variance between planned and actual)
   const varianceSamples = openServedDesc
@@ -112,7 +189,7 @@ export function renderForecasting(main) {
     .sort((a, b) => b.avg - a.avg)
     .slice(0, 6);
 
-  // Active form date (pre-fills existing meal, status, actual, condition, notes)
+  // Active form date
   const formDate = state._fcFormDate || today;
   const formMp = menuPlan.find(m => m.service_date === formDate) || null;
   const formClosed = Boolean(formMp && formMp.status === 'CLOSED');
@@ -127,7 +204,7 @@ export function renderForecasting(main) {
   const formCirc = (formMp && formMp.circumstance) || 'Normal Day';
   const formNote = (formMp && formMp.note) || '';
 
-  // Active view mode: 'actuals' (Planned vs Actual) or 'upcoming' (Forecast)
+  // Active view mode: 'actuals' or 'upcoming'
   const viewMode = state._fcViewMode || 'actuals';
   const hz = state.horizon || 'days';
   const whatIfMeal = state._fcMealFilter || '';
@@ -135,7 +212,7 @@ export function renderForecasting(main) {
   const circMult = fc.circFactor ? fc.circFactor(whatIfCirc) : 1;
   const mealMult = (whatIfMeal && fc.mealFactor) ? fc.mealFactor(whatIfMeal) : 1;
 
-  // Build Upcoming Forecast rows
+  // Upcoming Forecast rows
   let forecastRows = [];
   if (hz === 'days') {
     const days = allMonTueWedFriBetween(today, addDays(today, 30))
@@ -274,9 +351,10 @@ export function renderForecasting(main) {
             </button>
           </div>
         </div>
+
         ${unloggedRecentDates.length ? `
         <div class="pt-2 border-t border-[var(--line)] flex flex-wrap items-center gap-1.5 text-xs">
-          <span class="font-bold text-amber-800">Unlogged recent service days (click to log):</span>
+          <span class="font-bold text-amber-800">Unlogged days in past week (click to log):</span>
           ${unloggedRecentDates.map(ds => `<button type="button" data-fc-edit-date="${esc(ds)}" class="px-2 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 font-bold text-[11px]">${esc(dLabel(ds))}</button>`).join('')}
         </div>` : ''}
       </form>` : ''}
@@ -300,12 +378,21 @@ export function renderForecasting(main) {
               <button type="button" data-fc-hz="${k}" class="px-2.5 py-1 rounded-lg text-xs font-bold border ${hz === k ? 'bg-[#1b365d] text-white border-[#1b365d]' : 'kms-btn-alt border-[var(--line)]'}">${lbl}</button>
             `).join('')}
           </div>` : `
-          <div class="text-xs text-slate-600 font-semibold">
-            Last <strong>${recentOpen10.length}</strong> unique open services (Oldest &rarr; Most Recent) &bull; Navy = Planned &bull; Red = Actual
+          <div class="flex flex-wrap items-center gap-1.5 no-print">
+            ${[
+              ['7d', 'Last 1 Week'],
+              ['30d', 'Last 30 Days'],
+              ['all', 'All Logged']
+            ].map(([k, lbl]) => `
+              <button type="button" data-fc-hist-range="${k}" class="px-2.5 py-1 rounded-lg text-xs font-bold border ${histRange === k ? 'bg-[#1b365d] text-white border-[#1b365d]' : 'kms-btn-alt border-[var(--line)]'}">${lbl}</button>
+            `).join('')}
           </div>`}
         </div>
 
-        ${viewMode === 'upcoming' ? `
+        ${viewMode === 'actuals' ? `
+        <div class="text-xs text-slate-600 font-semibold">
+          ${esc(histCaption)} &bull; Navy = Planned &bull; Red = Actual Served
+        </div>` : `
         <div class="flex flex-wrap items-center gap-2 text-xs bg-slate-50 border border-slate-200 rounded-lg p-2.5 no-print">
           <span class="font-extrabold text-[#1b365d]">What-If Scenario:</span>
           <select id="fc-v2-whatif-meal" class="kms-input text-xs py-1">
@@ -316,7 +403,7 @@ export function renderForecasting(main) {
             ${CIRC_LIST.map(c => `<option value="${esc(c)}" ${whatIfCirc === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
           </select>
           ${(whatIfMeal || whatIfCirc !== 'Normal Day') ? '<button type="button" id="btn-fc-reset-whatif" class="text-xs font-bold text-[#b3122b] hover:underline ml-1">Reset</button>' : ''}
-        </div>` : ''}
+        </div>`}
 
         <!-- Chart Canvas -->
         <div class="w-full h-64 sm:h-72 relative">
@@ -339,34 +426,35 @@ export function renderForecasting(main) {
               </tr>
             </thead>
             <tbody class="divide-y divide-[var(--line)]">
-              ${allLoggedDesc.slice(0, 15).map(m => {
-                const isClosed = m.status === 'CLOSED';
-                const planned = isClosed ? 0 : Number(m.planned_portions || 0);
-                const actual = isClosed ? 0 : Number(m.served_portions || 0);
-                const diff = actual - planned;
+              ${tableActualRows.map(r => {
                 let varBadge = '<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-bold">Closed</span>';
-                if (!isClosed) {
-                  if (planned <= 0) {
+                if (!r.isClosed) {
+                  if (!r.isServed || r.actual === null) {
+                    varBadge = '<span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-bold">Not Logged</span>';
+                  } else if (r.planned <= 0) {
                     varBadge = '<span class="text-slate-400">—</span>';
-                  } else if (Math.abs(diff) <= 3) {
-                    varBadge = `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-bold">${diff >= 0 ? '+' : ''}${diff} (On Target)</span>`;
-                  } else if (diff > 3) {
-                    varBadge = `<span class="px-2 py-0.5 rounded bg-red-100 text-red-900 font-bold">+${diff} Over Plan</span>`;
                   } else {
-                    varBadge = `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">${diff} Under Plan</span>`;
+                    const diff = r.actual - r.planned;
+                    if (Math.abs(diff) <= 3) {
+                      varBadge = `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-bold">${diff >= 0 ? '+' : ''}${diff} (On Target)</span>`;
+                    } else if (diff > 3) {
+                      varBadge = `<span class="px-2 py-0.5 rounded bg-red-100 text-red-900 font-bold">+${diff} Over Plan</span>`;
+                    } else {
+                      varBadge = `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">${diff} Under Plan</span>`;
+                    }
                   }
                 }
                 return `
-                  <tr class="${isClosed ? 'bg-slate-50 text-slate-500' : 'hover:bg-slate-50/70'}">
-                    <td class="py-2 px-3 font-bold whitespace-nowrap">${esc(dLabel(m.service_date))}${m.service_date === today ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-[#b3122b] text-white text-[9px] uppercase">Today</span>' : ''}</td>
-                    <td class="py-2 px-3 font-semibold">${esc(getMealTitle(m))}</td>
-                    <td class="py-2 px-3 text-center font-bold text-[#1b365d]">${isClosed ? '0' : (planned > 0 ? planned : '—')}</td>
-                    <td class="py-2 px-3 text-center font-black ${isClosed ? 'text-slate-400' : 'text-[#b3122b]'}">${isClosed ? 'CLOSED' : actual}</td>
+                  <tr class="${r.isClosed ? 'bg-slate-50 text-slate-500' : (!r.isServed ? 'bg-amber-50/30' : 'hover:bg-slate-50/70')}">
+                    <td class="py-2 px-3 font-bold whitespace-nowrap">${esc(dLabel(r.service_date))}${r.service_date === today ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-[#b3122b] text-white text-[9px] uppercase">Today</span>' : ''}</td>
+                    <td class="py-2 px-3 font-semibold">${esc(r.meal)}</td>
+                    <td class="py-2 px-3 text-center font-bold text-[#1b365d]">${r.isClosed ? '0' : (r.planned > 0 ? r.planned : '—')}</td>
+                    <td class="py-2 px-3 text-center font-black ${r.isClosed ? 'text-slate-400' : (r.isServed ? 'text-[#b3122b]' : 'text-amber-700')}">${r.isClosed ? 'CLOSED' : (r.isServed ? r.actual : '—')}</td>
                     <td class="py-2 px-3 text-center whitespace-nowrap">${varBadge}</td>
-                    <td class="py-2 px-3 text-[11px] text-slate-600">${esc(m.circumstance || 'Normal Day')}${m.note ? ` &bull; ${esc(m.note)}` : ''}</td>
-                    ${canEdit ? `<td class="py-2 px-3 text-right no-print"><button type="button" data-fc-edit-date="${esc(m.service_date)}" class="kms-btn-alt px-2.5 py-1 text-[11px] font-bold">Edit</button></td>` : ''}
+                    <td class="py-2 px-3 text-[11px] text-slate-600">${esc(r.circumstance)}${r.note ? ` &bull; ${esc(r.note)}` : ''}</td>
+                    ${canEdit ? `<td class="py-2 px-3 text-right no-print"><button type="button" data-fc-edit-date="${esc(r.service_date)}" class="kms-btn-alt px-2.5 py-1 text-[11px] font-bold">${r.isServed || r.isClosed ? 'Edit' : 'Log'}</button></td>` : ''}
                   </tr>`;
-              }).join('') || '<tr><td colspan="7" class="py-4 text-center text-slate-500">No service attendance logged yet. Enter today\'s served count above to start building your history.</td></tr>'}
+              }).join('') || '<tr><td colspan="7" class="py-4 text-center text-slate-500">No service dates found in this window.</td></tr>'}
             </tbody>
           </table>
         </div>` : `
@@ -451,17 +539,17 @@ export function renderForecasting(main) {
     let datasets = [];
 
     if (viewMode === 'actuals') {
-      labels = recentOpen10.map(m => dLabel(m.service_date));
+      labels = chartActualRows.map(r => dLabel(r.service_date));
       datasets = [
         {
           label: 'Planned Portions',
-          data: recentOpen10.map(m => Number(m.planned_portions || 0)),
+          data: chartActualRows.map(r => r.planned),
           backgroundColor: '#1b365d',
           borderRadius: 6
         },
         {
           label: 'Actual Served',
-          data: recentOpen10.map(m => Number(m.served_portions || 0)),
+          data: chartActualRows.map(r => r.actual),
           backgroundColor: '#b3122b',
           borderRadius: 6
         }
@@ -506,10 +594,11 @@ export function renderForecasting(main) {
               afterBody: (items) => {
                 const idx = items[0]?.dataIndex;
                 if (idx == null) return '';
-                if (viewMode === 'actuals' && recentOpen10[idx]) {
-                  const m = recentOpen10[idx];
-                  const diff = Number(m.served_portions || 0) - Number(m.planned_portions || 0);
-                  return [`Meal: ${getMealTitle(m)}`, `Variance: ${diff >= 0 ? '+' : ''}${diff} meals`];
+                if (viewMode === 'actuals' && chartActualRows[idx]) {
+                  const r = chartActualRows[idx];
+                  if (r.actual === null) return [`Meal: ${r.meal}`, 'Actual Served: Not logged yet'];
+                  const diff = r.actual - r.planned;
+                  return [`Meal: ${r.meal}`, `Variance: ${diff >= 0 ? '+' : ''}${diff} meals`];
                 }
                 if (viewMode === 'upcoming' && forecastRows[idx]) {
                   return [`Meal: ${forecastRows[idx].meal}`];

@@ -29,7 +29,7 @@ import { renderRecipes, COMMUNITY_KITCHEN_STARTERS } from './views/recipes.js';
 import { renderSafety, showBlankSafetySheetModal, showManualSafetyEntryModal } from './views/safety.js?v=1796147675579';
 import { renderStorage } from './views/storage.js';
 import { renderChecklists } from './views/checklists.js';
-import { renderForecasting, destroyForecastChart } from './views/forecasting.js?v=1796180440208';
+import { renderForecasting, destroyForecastChart } from './views/forecasting.js?v=1796181026895';
 import { renderRecords } from './views/records.js?v=1796055294437';
 import { renderReport } from './views/report.js?v=1796112302816';
 import { renderUsers } from './views/users.js';
@@ -7059,6 +7059,15 @@ document.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopImmediatePropagation();
       if (typeof showBulkMenuModal === 'function') showBulkMenuModal();
+      return;
+    }
+
+    const histRangeBtn = e.target.closest('[data-fc-hist-range]');
+    if (histRangeBtn) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      state._fcHistRange = histRangeBtn.getAttribute('data-fc-hist-range') || '7d';
+      if (typeof render === 'function') render();
       return;
     }
 
