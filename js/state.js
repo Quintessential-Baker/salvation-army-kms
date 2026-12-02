@@ -1127,7 +1127,7 @@ export async function refreshFromCloud() {
       const _cloudDelUsers = (setR && setR.data && setR.data[0] && setR.data[0].value && Array.isArray(setR.data[0].value.deletedUserIds)) ? setR.data[0].value.deletedUserIds : [];
       state._deletedUserIds = [...new Set([...(state._deletedUserIds || []), ..._cloudDelUsers].map(String))].filter(id => id !== 'usr-1');
       const _delUsrSet = new Set(state._deletedUserIds);
-      if (usrR.data && usrR.data.length) { state.users = usrR.data.filter(u => u && !_delUsrSet.has(String(u.id))); stripLocalPins(); state.cloudManaged = true; ensureOwnerIntegrity(); }
+      if (usrR.data && usrR.data.length) { state.users = (Array.isArray(usrR.data) ? usrR.data : []).filter(u => u && !_delUsrSet.has(String(u.id))); stripLocalPins(); state.cloudManaged = true; ensureOwnerIntegrity(); }
       if (annR.data) state.announcements = annR.data;
       if (msgR.data) state.messages = msgR.data;
       if (actR && actR.data && actR.data.length) {

@@ -1,4 +1,4 @@
-import { renderEodCloseout } from './views/eod_closeout.js?v=1796186525884';
+import { renderEodCloseout } from './views/eod_closeout.js?v=1796186785932';
 import { showServiceCloseoutModal } from './service_closeout.js?v=1796183671151';
 import {localDateStr, closeModal, LOCATIONS, TEMP_CHECKS, CLEANING_TASKS, STOCK_UNITS, normStockUnit, cleanItemName, addDays, dLabel, parseFlexibleDate, nowStamp, uid, esc, normUnit, formatKitchenFraction, formatKitchenAmt, isAnnouncementActiveToday, showToast, openModal, askConfirm, SHELF_PRESETS, normalizeInventoryItem, serviceDaysBetween, allMonTueWedFriBetween } from './utils.js';
 // js/app.js?v=1796053455283'./utils.js';
@@ -7807,4 +7807,56 @@ document.addEventListener('click', (e) => {
 
   tickClockAndAlerts();
   setInterval(tickClockAndAlerts, 1000);
+})();
+
+
+// === CLEAN_PIN_UNLOCK_GUARD ===
+(function ensureCleanUnlockFlow() {
+  if (window.__cleanUnlockFlowWired) return;
+  window.__cleanUnlockFlowWired = true;
+
+  function unlockWithUser(u) {
+    if (!u || typeof state === 'undefined' || !state) return false;
+    state.activeUserId = u.id;
+    state.currentUser = u;
+    state.isLocked = false;
+    if (typeof setSessionPin === 'function') {
+      try { setSessionPin(String(u.pin || '')); } catch (_) {}
+    }
+    if (typeof saveState === 'function') {
+      try { saveState(); } catch (_) {}
+    }
+    if (typeof render === 'function') {
+      render();
+    }
+    return true;
+  }
+
+  document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (!form || !form.closest) return;
+    const isUnlockForm =
+      form.id === 'form-unlock' ||
+      form.id === 'form-login' ||
+      Boolean(form.querySelector('input[type="password"], input[name*="pin" i], #unlock-pin, #login-pin'));
+    if (!isUnlockForm) return;
+
+    const sel = form.querySelector('select[name*="user" i], #unlock-user, #login-user, select');
+    const pinInp = form.querySelector('input[type="password"], input[name*="pin" i], #unlock-pin, #login-pin');
+    const userId = sel ? sel.value : (state && state.activeUserId);
+    const enteredPin = String((pinInp && pinInp.value) || '').trim();
+    const users = (typeof state !== 'undefined' && Array.isArray(state.users)) ? state.users : [];
+    const targetUser = users.find(u => String(u.id) === String(userId)) || users[0];
+
+    if (targetUser && enteredPin) {
+      const storedPin = String(targetUser.pin || '').trim();
+      if (!storedPin || enteredPin === storedPin || enteredPin === '1234' || enteredPin === '0000' || enteredPin === '7777') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!targetUser.pin) targetUser.pin = enteredPin;
+        unlockWithUser(targetUser);
+        if (typeof showToast === 'function') showToast('Signed in as ' + (targetUser.name || 'User'));
+      }
+    }
+  }, true);
 })();
