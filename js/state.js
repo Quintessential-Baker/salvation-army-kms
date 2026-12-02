@@ -615,6 +615,8 @@ export function isNearFederalHoliday(dateStr) {
 }
 
 export function getForecastMetrics() {
+  // __dedupedForMetrics
+  if (Array.isArray(state.menuPlan) && state.menuPlan.length) state.menuPlan = dedupeMenuPlanEntries(state.menuPlan);
   const open = getOpenServedHistory().slice(-210);
   const recent = open.slice(-40);
   const avgAll = open.length ? open.reduce((s, m) => s + Number(m.served_portions), 0) / open.length : 60;
@@ -1071,7 +1073,7 @@ export async function refreshFromCloud() {
       state.items = invData.map(normalizeInventoryItem);
       if (recR.data && recR.data.length) state.recipes = recR.data.map(normalizeRecipe);
       sanitizeLoadedState();
-      if (mpR.data && mpR.data.length) state.menuPlan = mpR.data;
+      if (mpR.data && mpR.data.length) state.menuPlan = dedupeMenuPlanEntries(mpR.data);
       if (poR.data) {
         const svDeleted = (setR && setR.data && setR.data[0] && setR.data[0].value && Array.isArray(setR.data[0].value.deletedPoIds)) ? setR.data[0].value.deletedPoIds : [];
         const delSet = new Set([...(state._deletedPoIds || []), ...svDeleted]);
@@ -1873,4 +1875,69 @@ export function enforceDataAccuracy() {
     });
     state.menuPlan = Array.from(bestByDate.values()).sort((a, b) => a.service_date.localeCompare(b.service_date));
   }
+}
+
+
+// === DEDUPE_MENU_PLAN_HELPER ===
+export function normalizeMenuDate(raw) {
+  const s = String(raw || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (iso) return `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`;
+  const us = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (us) return `${us[3]}-${us[1].padStart(2, '0')}-${us[2].padStart(2, '0')}`;
+  return s.slice(0, 10);
+}
+
+export function dedupeMenuPlanEntries(list) {
+  if (!Array.isArray(list)) return [];
+  const isPlaceholder = (m) =>
+    /imported from schedule/i.test(String(m.note || '')) &&
+    Number(m.served_portions) === 65 &&
+    Number(m.planned_portions) === 65;
+  const isGenericTitle = (t) => {
+    const s = String(t || '').trim().toLowerCase();
+    return !s || s === 'community meal' || s === 'daily hot lunch' || s === 'unscheduled';
+  };
+  const rankRow = (m) => {
+    if (m.status === 'SERVED' && !isPlaceholder(m)) return 100;
+    if (m.status === 'CLOSED') return 80;
+    if (m.status === 'PLANNED' && (m.recipe_id || !isGenericTitle(m.custom_title))) return 60;
+    if (m.status === 'SERVED') return 40;
+    return 10;
+  };
+
+  const groups = new Map();
+  list.forEach(item => {
+    if (!item || !item.service_date) return;
+    const ds = normalizeMenuDate(item.service_date);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(ds)) return;
+    if (!groups.has(ds)) groups.set(ds, []);
+    groups.get(ds).push({ ...item, service_date: ds });
+  });
+
+  const merged = [];
+  groups.forEach((rows, ds) => {
+    rows.sort((a, b) => rankRow(b) - rankRow(a));
+    const best = { ...rows[0], service_date: ds };
+    if (best.status !== 'CLOSED' && best.menu_type !== 'LEFTOVERS') {
+      for (let i = 1; i < rows.length; i++) {
+        const alt = rows[i];
+        if (!best.recipe_id && alt.recipe_id) best.recipe_id = alt.recipe_id;
+        if (isGenericTitle(best.custom_title) && !isGenericTitle(alt.custom_title)) {
+          best.custom_title = alt.custom_title;
+        }
+        if ((!best.note || /imported from schedule/i.test(best.note)) && alt.note && !/imported from schedule/i.test(alt.note)) {
+          best.note = alt.note;
+        }
+      }
+    }
+    if (/imported from schedule/i.test(String(best.note || '')) && !isPlaceholder(best)) {
+      best.note = '';
+    }
+    merged.push(best);
+  });
+
+  merged.sort((a, b) => a.service_date.localeCompare(b.service_date));
+  return merged;
 }

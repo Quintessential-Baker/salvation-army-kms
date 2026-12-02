@@ -743,7 +743,7 @@ export function renderMenu(main) {
       </div>
 
       <!-- Toolbar: Date Range Tabs & Clean Quick Fill -->
-      <div class="kms-card p-3.5 space-y-3 no-print">
+      <div class="kms-card p-3.5 no-print">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="text-xs font-bold text-slate-600 mr-1">Show Dates:</span>
@@ -760,20 +760,7 @@ export function renderMenu(main) {
           </div>
         </div>
 
-        ${canEdit ? `
-          <div class="pt-2.5 border-t border-[var(--line)] flex flex-wrap items-center gap-2 text-xs">
-            <span class="font-bold text-slate-600">Quick Fill Open Empty Days:</span>
-            <select id="mp-qf-recipe" class="kms-input text-xs py-1.5 min-w-[220px] flex-1 sm:flex-none">
-              ${recipes.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}
-            </select>
-            <select id="mp-qf-window" class="kms-input text-xs py-1.5">
-              <option value="7">Next 7 Days</option>
-              <option value="14">Next 14 Days</option>
-              <option value="30">Next 30 Days</option>
-            </select>
-            <input type="number" id="mp-qf-portions" value="" placeholder="Auto" min="10" max="500" class="kms-input w-20 text-xs font-bold text-center py-1.5" title="Leave blank to auto-learn per day & meal" />
-            <button type="button" id="btn-mp-quick-fill" class="kms-btn-navy px-3.5 py-1.5 text-xs font-bold">Quick Fill</button>
-          </div>` : ''}
+        
       </div>
 
       <!-- Week-by-Week Service Schedule -->

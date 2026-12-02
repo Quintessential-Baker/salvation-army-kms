@@ -1,6 +1,6 @@
 // js/views/forecasting.js — Planned vs. Actual Attendance Log & Portion Forecasting
 import { localDateStr, addDays, dLabel, serviceDaysBetween, allMonTueWedFriBetween, getFederalHoliday, esc } from '../utils.js';
-import { state, getForecastMetrics, forecastWeekday, predictedPortions, isStaffOrHigher } from '../state.js';
+import { state, getForecastMetrics, forecastWeekday, predictedPortions, isStaffOrHigher , dedupeMenuPlanEntries } from '../state.js';
 
 let forecastChart = null;
 
@@ -18,7 +18,7 @@ export function renderForecasting(main) {
   const canEdit = typeof isStaffOrHigher === 'function' ? isStaffOrHigher() : true;
   const fc = getForecastMetrics();
   const recipes = Array.isArray(state.recipes) ? state.recipes : [];
-  const menuPlan = Array.isArray(state.menuPlan) ? state.menuPlan : [];
+  const menuPlan = dedupeMenuPlanEntries(Array.isArray(state.menuPlan) ? state.menuPlan : []);
 
   const getMealTitle = (mp) => {
     if (!mp) return 'Unscheduled';
@@ -50,8 +50,16 @@ export function renderForecasting(main) {
 
   // === HISTORICAL LOGGED SERVICES (PLANNED VS ACTUAL) ===
   const allLoggedDesc = menuPlan
-    .filter(m => m && m.service_date && (m.status === 'SERVED' || m.status === 'CLOSED'))
-    .sort((a, b) => String(b.service_date).localeCompare(String(a.service_date)));
+    .filter(m => m && m.service_date && m.service_date <= today && (m.status === 'SERVED' || m.status === 'CLOSED'))
+    .sort((a, b) => b.service_date.localeCompare(a.service_date));
+
+  // Detect any unlogged Mon/Tue/Wed/Fri dates in the past 14 days so gaps (e.g., Nov 20-30) are one click to fill
+  const unloggedRecentDates = allMonTueWedFriBetween(addDays(today, -14), today)
+    .filter(ds => {
+      const m = menuPlan.find(x => x.service_date === ds);
+      return !m || (m.status !== 'SERVED' && m.status !== 'CLOSED');
+    })
+    .reverse();
 
   const openServedDesc = allLoggedDesc.filter(m => m.status === 'SERVED' && Number(m.served_portions) > 0);
   const recentOpen10 = openServedDesc.slice(0, 10).reverse(); // chronological for chart
@@ -266,6 +274,11 @@ export function renderForecasting(main) {
             </button>
           </div>
         </div>
+        ${unloggedRecentDates.length ? `
+        <div class="pt-2 border-t border-[var(--line)] flex flex-wrap items-center gap-1.5 text-xs">
+          <span class="font-bold text-amber-800">Unlogged recent service days (click to log):</span>
+          ${unloggedRecentDates.map(ds => `<button type="button" data-fc-edit-date="${esc(ds)}" class="px-2 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 font-bold text-[11px]">${esc(dLabel(ds))}</button>`).join('')}
+        </div>` : ''}
       </form>` : ''}
 
       <!-- Main Visual Comparison Card: Planned vs Actual OR Upcoming Forecast -->
@@ -288,7 +301,7 @@ export function renderForecasting(main) {
             `).join('')}
           </div>` : `
           <div class="text-xs text-slate-600 font-semibold">
-            Showing last <strong>${recentOpen10.length}</strong> open service days &bull; Navy = Planned &bull; Red = Actual Served
+            Last <strong>${recentOpen10.length}</strong> unique open services (Oldest &rarr; Most Recent) &bull; Navy = Planned &bull; Red = Actual
           </div>`}
         </div>
 

@@ -23,13 +23,13 @@ import { renderStock } from './views/stock.js';
 import { renderOrders } from './views/orders.js';
 import { VENDOR_CATALOG, getCatalogMetaForItem, getEffectiveUnitPrice, committedAndNetAvailable } from './state.js';
 import { renderReceive, showDonationTaxReceiptModal } from './views/receive.js';
-import { renderMenu, showMenuPrintSuiteModal, showBulkMenuModal } from './views/menu.js?v=1796179231746';
+import { renderMenu, showMenuPrintSuiteModal, showBulkMenuModal } from './views/menu.js?v=1796179966751';
 import { renderPrep } from './views/prep.js';
 import { renderRecipes, COMMUNITY_KITCHEN_STARTERS } from './views/recipes.js';
 import { renderSafety, showBlankSafetySheetModal, showManualSafetyEntryModal } from './views/safety.js?v=1796147675579';
 import { renderStorage } from './views/storage.js';
 import { renderChecklists } from './views/checklists.js';
-import { renderForecasting, destroyForecastChart } from './views/forecasting.js?v=1796179711997';
+import { renderForecasting, destroyForecastChart } from './views/forecasting.js?v=1796180440208';
 import { renderRecords } from './views/records.js?v=1796055294437';
 import { renderReport } from './views/report.js?v=1796112302816';
 import { renderUsers } from './views/users.js';
@@ -6922,40 +6922,6 @@ document.addEventListener('click', (e) => {
       return;
     }
 
-    // Quick Fill open empty days (uses learned portions per day unless custom number entered)
-    if (e.target.closest('#btn-mp-quick-fill')) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      const recId = root.querySelector('#mp-qf-recipe')?.value;
-      const daysAhead = parseInt(root.querySelector('#mp-qf-window')?.value || '7', 10);
-      const rawPort = (root.querySelector('#mp-qf-portions')?.value || '').trim();
-      const customPort = rawPort ? Math.max(10, parseInt(rawPort, 10) || 0) : 0;
-      const rec = (state.recipes || []).find(r => r.id === recId);
-      if (!rec) return;
-      const todayStr = typeof localDateStr === 'function' ? localDateStr() : new Date().toISOString().slice(0, 10);
-      const dates = typeof allMonTueWedFriBetween === 'function' ? allMonTueWedFriBetween(todayStr, addDays(todayStr, daysAhead)) : [];
-      let filled = 0;
-      dates.forEach(ds => {
-        const existing = (state.menuPlan || []).find(m => m.service_date === ds);
-        if (existing && (existing.status === 'CLOSED' || existing.status === 'SERVED' || existing.recipe_id || existing.custom_title)) return;
-        const mp = getOrCreateMenuEntry(ds);
-        mp.recipe_id = rec.id;
-        mp.custom_title = rec.name;
-        mp.menu_type = 'RECIPE';
-        mp.status = 'PLANNED';
-        mp.planned_portions = customPort > 0 ? customPort : computeLearnedPortions(ds, mp);
-        filled++;
-      });
-      if (filled > 0) {
-        if (typeof saveState === 'function') saveState();
-        if (typeof render === 'function') render();
-        if (typeof showToast === 'function') {
-          showToast(`Quick-filled ${filled} open empty day(s) with ${rec.name} (${customPort > 0 ? customPort + ' portions' : 'auto-learned portions'}).`);
-        }
-      } else if (typeof showToast === 'function') {
-        showToast('All open service days in that window already have meals assigned.', 'warn');
-      }
-    }
   }, true);
 
   document.addEventListener('change', (e) => {
