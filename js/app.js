@@ -7568,3 +7568,233 @@ document.addEventListener('click', (e) => {
   }
   setTimeout(syncNavLayout, 100);
 })();
+
+
+
+
+// === HEADER_CLOCK_AND_ITINERARY_ALERTS ===
+(function initHeaderClockAndItineraryAlerts() {
+  if (window.__kmsClockAndItineraryWired) return;
+  window.__kmsClockAndItineraryWired = true;
+
+  const SERVICE_BLOCKS = [
+    { start: 8 * 60 + 30, end: 10 * 60 + 30, label: "Opening & Morning Prep", tip: "Sanitize tables, check morning temps & prep today's meal.", tab: "prep" },
+    { start: 10 * 60 + 30, end: 10 * 60 + 45, label: "Morning Break (15 min)", tip: "Short break — leave stations clean and paused.", tab: null },
+    { start: 10 * 60 + 45, end: 11 * 60 + 30, label: "Line Setup & Thermal Check", tip: "Heat hot wells >=135°F, cold hold <=41°F & log pre-service temps.", tab: "safety" },
+    { start: 11 * 60 + 30, end: 12 * 60 + 30, label: "Community Lunch Service", tip: "Serve uniform portions (11:30 AM – 12:30 PM) & tally headcount.", tab: "menu" },
+    { start: 12 * 60 + 30, end: 13 * 60 + 30, label: "Breakdown, Cooling & Closeout", tip: "Start 2-stage cooling & run EOD Closeout (cooked stock, leftovers & served).", tab: "eod" },
+    { start: 13 * 60 + 30, end: 13 * 60 + 45, label: "Afternoon Break (15 min)", tip: "Short break before final sanitation & next-day prep check.", tab: null },
+    { start: 13 * 60 + 45, end: 14 * 60 + 30, label: "Final Sanitation & Next-Day Prep", tip: "Finish dishes, mop, check next-day pull & sign off EOD Closeout.", tab: "eod" }
+  ];
+
+  const THURSDAY_BLOCKS = [
+    { start: 8 * 60 + 30, end: 10 * 60 + 30, label: "Thursday Prep & Inventory Block", tip: "No lunch service today — run stock counts, prep & baking.", tab: "stock" },
+    { start: 10 * 60 + 30, end: 10 * 60 + 45, label: "Morning Break (15 min)", tip: "Short break.", tab: null },
+    { start: 10 * 60 + 45, end: 12 * 60 + 30, label: "Menu Planning, Orders & Prep", tip: "Review menus, vendor orders & upcoming prep pulls.", tab: "menu" },
+    { start: 12 * 60 + 30, end: 13 * 60 + 30, label: "Midday Break & Documentation", tip: "Meal break, SOP updates & records.", tab: null },
+    { start: 13 * 60 + 30, end: 13 * 60 + 45, label: "Afternoon Break (15 min)", tip: "Short break.", tab: null },
+    { start: 13 * 60 + 45, end: 14 * 60 + 30, label: "Thursday Wrap-Up & Sign-Off", tip: "Sanitize stations, check expiring storage tags & sign off.", tab: "eod" }
+  ];
+
+  function getNowInfo() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    const isoDate = `${y}-${m}-${d}`;
+    const dow = now.getDay();
+    const mins = now.getHours() * 60 + now.getMinutes();
+
+    const dateFormatted = now.toLocaleDateString("en-US", {
+      weekday: "short", month: "short", day: "numeric", year: "numeric"
+    });
+    const timeFormatted = now.toLocaleTimeString("en-US", {
+      hour: "numeric", minute: "2-digit", second: "2-digit"
+    });
+
+    const isServiceDow = [1, 2, 3, 5].includes(dow);
+    const isThu = dow === 4;
+    const blocks = isThu ? THURSDAY_BLOCKS : (isServiceDow ? SERVICE_BLOCKS : []);
+
+    let activeBlock = null;
+    let nextBlock = null;
+
+    if (mins < 8 * 60 + 30) {
+      nextBlock = blocks[0] || null;
+    } else if (mins >= 14 * 60 + 30) {
+      activeBlock = {
+        start: 14 * 60 + 30,
+        end: 24 * 60,
+        label: "Shift Complete (2:30 PM)",
+        tip: "Confirm EOD Closeout sign-off is complete before locking up.",
+        tab: "eod"
+      };
+    } else {
+      activeBlock = blocks.find(b => mins >= b.start && mins < b.end) || null;
+      nextBlock = blocks.find(b => b.start > mins) || null;
+    }
+
+    const fmtMin = (tot) => {
+      const hh = Math.floor(tot / 60);
+      const mm = String(tot % 60).padStart(2, "0");
+      const ap = hh >= 12 ? "PM" : "AM";
+      const h12 = hh % 12 === 0 ? 12 : hh % 12;
+      return `${h12}:${mm} ${ap}`;
+    };
+
+    const dayBadge = isServiceDow ? "Lunch Day (M/T/W/F)" : (isThu ? "Thursday Prep/Admin" : "Weekend");
+
+    return {
+      isoDate, dow, mins, isServiceDow, isThu,
+      dateFormatted, timeFormatted, dayBadge,
+      activeBlock, nextBlock, fmtMin
+    };
+  }
+
+  function playSoftChime() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = 660;
+      gain.gain.setValueAtTime(0.04, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.35);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.36);
+    } catch (_) {}
+  }
+
+  function renderClockAndBanner() {
+    const info = getNowInfo();
+
+    const hdr = document.querySelector("header");
+    if (hdr) {
+      let clockEl = document.getElementById("kms-live-clock-pill");
+      if (!clockEl) {
+        clockEl = document.createElement("div");
+        clockEl.id = "kms-live-clock-pill";
+        clockEl.className = "no-print flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/10 border border-white/20 text-white text-xs font-bold shrink-0";
+        const syncPill = hdr.querySelector("#sync-status, [id*=\"sync\"]");
+        if (syncPill && syncPill.parentElement) {
+          syncPill.parentElement.insertBefore(clockEl, syncPill);
+        } else {
+          hdr.appendChild(clockEl);
+        }
+      }
+      clockEl.innerHTML = `
+        <span>${esc(info.dateFormatted)}</span>
+        <span class="opacity-50">&bull;</span>
+        <span id="kms-live-clock-time" class="font-mono font-black text-amber-300">${esc(info.timeFormatted)}</span>
+        <span class="hidden xl:inline-block px-1.5 py-0.5 rounded bg-black/25 text-[10px] uppercase tracking-wider">${esc(info.dayBadge)}</span>
+      `;
+    }
+
+    const mainEl = document.getElementById("app-main");
+    if (!mainEl || mainEl.classList.contains("hidden")) return;
+
+    const muted = Boolean(typeof state !== "undefined" && state && state._itineraryAlertMuted);
+    let bar = document.getElementById("kms-itinerary-alert-bar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "kms-itinerary-alert-bar";
+      bar.className = "no-print max-w-6xl mx-auto px-3 sm:px-5 pt-3";
+      mainEl.parentElement.insertBefore(bar, mainEl);
+    }
+
+    const active = info.activeBlock;
+    const next = info.nextBlock;
+    const remMins = active && active.end < 24 * 60 ? Math.max(0, active.end - info.mins) : null;
+
+    let headline = "";
+    let detail = "";
+    let jumpTab = null;
+    let jumpLabel = "";
+    let accentCls = "border-[#1b365d] bg-blue-50/60 text-slate-900";
+
+    if (active) {
+      headline = `Now: ${active.label}${remMins !== null ? ` (${remMins}m left in block)` : ""}`;
+      detail = active.tip + (next ? ` · Next at ${info.fmtMin(next.start)}: ${next.label}` : "");
+      jumpTab = active.tab;
+      jumpLabel = active.tab === "eod" ? "Open EOD Closeout" : (active.tab === "safety" ? "Log Temps" : (active.tab === "prep" ? "View Prep" : (active.tab === "menu" ? "View Menu" : "Open Stock")));
+      if (/break/i.test(active.label)) accentCls = "border-amber-400 bg-amber-50/80 text-slate-900";
+      else if (/closeout|lunch service/i.test(active.label)) accentCls = "border-[#b3122b] bg-red-50/50 text-slate-900";
+    } else if (next) {
+      headline = `Upcoming Shift Block: ${next.label} starts at ${info.fmtMin(next.start)}`;
+      detail = next.tip;
+      jumpTab = next.tab;
+      jumpLabel = "Open Section";
+    } else {
+      headline = `${info.dateFormatted} — Non-Service Day`;
+      detail = "Standard hot lunch runs Mon / Tue / Wed / Fri (11:30 AM – 12:30 PM); Thursday is Prep, Inventory & Admin.";
+      jumpTab = "menu";
+      jumpLabel = "View Schedule";
+    }
+
+    bar.innerHTML = `
+      <div class="rounded-xl border-l-4 ${accentCls} border border-[var(--line)] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs shadow-sm">
+        <div class="min-w-0">
+          <div class="font-extrabold text-[#1b365d]">${esc(headline)}</div>
+          <div class="text-[11px] text-slate-700 truncate">${esc(detail)}</div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          ${jumpTab ? `<button type="button" data-itinerary-jump="${esc(jumpTab)}" class="px-2.5 py-1 rounded-lg bg-[#1b365d] hover:bg-[#14294a] text-white text-[11px] font-bold">${esc(jumpLabel)}</button>` : ""}
+          <button type="button" id="btn-toggle-itinerary-sound" title="${muted ? "Unmute block alerts" : "Mute block alerts"}" class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-[11px] font-bold">${muted ? "Alerts Off" : "Alerts On"}</button>
+        </div>
+      </div>`;
+  }
+
+  let lastBlockKey = null;
+  function tickClockAndAlerts() {
+    const info = getNowInfo();
+    const curKey = `${info.isoDate}:${info.activeBlock ? info.activeBlock.label : (info.nextBlock ? "PRE_" + info.nextBlock.label : "OFF")}`;
+    if (lastBlockKey !== null && curKey !== lastBlockKey && info.activeBlock && !(typeof state !== "undefined" && state && state._itineraryAlertMuted)) {
+      playSoftChime();
+      if (typeof showToast === "function") {
+        showToast(`Shift Block: ${info.activeBlock.label} — ${info.activeBlock.tip}`);
+      }
+    }
+    lastBlockKey = curKey;
+    renderClockAndBanner();
+  }
+
+  document.addEventListener("click", (e) => {
+    const jumpBtn = e.target?.closest?.("[data-itinerary-jump]");
+    if (jumpBtn) {
+      e.preventDefault();
+      const targetTab = jumpBtn.getAttribute("data-itinerary-jump");
+      if (targetTab && typeof state !== "undefined" && state) {
+        state.activeTab = targetTab;
+        if (typeof render === "function") render();
+      }
+      return;
+    }
+    if (e.target?.closest?.("#btn-toggle-itinerary-sound")) {
+      e.preventDefault();
+      if (typeof state !== "undefined" && state) {
+        state._itineraryAlertMuted = !state._itineraryAlertMuted;
+        if (typeof saveState === "function") saveState();
+        renderClockAndBanner();
+        if (typeof showToast === "function") {
+          showToast(state._itineraryAlertMuted ? "Shift block alerts muted." : "Shift block alerts enabled.");
+        }
+      }
+    }
+  }, true);
+
+  const origRender = typeof window.render === "function" ? window.render : null;
+  if (origRender) {
+    window.render = function wrappedClockRender(...args) {
+      const out = origRender.apply(this, args);
+      renderClockAndBanner();
+      return out;
+    };
+  }
+
+  tickClockAndAlerts();
+  setInterval(tickClockAndAlerts, 1000);
+})();
