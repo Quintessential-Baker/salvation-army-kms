@@ -22,7 +22,7 @@ window.getAlertConfig = window.getAlertConfig || function() { return Object.assi
 
 import { renderDashboard } from './views/dashboard.js?v=1796209132305';
 import { renderStock } from './views/stock.js';
-import { renderOrders } from './views/orders.js?v=1796209132305';
+import { renderOrders } from './views/orders.js?v=1796209604193';
 import { VENDOR_CATALOG, getCatalogMetaForItem, getEffectiveUnitPrice, committedAndNetAvailable } from './state.js';
 import { renderReceive, showDonationTaxReceiptModal } from './views/receive.js';
 import { renderMenu, showMenuPrintSuiteModal, showBulkMenuModal } from './views/menu.js?v=1796209132305';
@@ -7479,4 +7479,29 @@ document.addEventListener('click', (e) => {
 
   updateClockPill();
   setInterval(updateClockPill, 15000);
+})();
+
+
+// === ORDERS_FILTER_PERSISTENCE_GUARD ===
+(function wireOrdersFilterPersistence() {
+  if (window.__kmsOrdersFilterPersistenceWired) return;
+  window.__kmsOrdersFilterPersistenceWired = true;
+
+  document.addEventListener('change', (e) => {
+    const t = e.target;
+    if (!t || !t.id) return;
+    if (t.id === 'order-vendor') {
+      e.stopImmediatePropagation();
+      state._orderVendor = t.value || 'ALL';
+      if (typeof render === 'function') render();
+      return;
+    }
+    if (t.id === 'order-hz') {
+      e.stopImmediatePropagation();
+      const vSel = document.getElementById('order-vendor');
+      if (vSel && vSel.value) state._orderVendor = vSel.value;
+      state._orderHorizon = Number(t.value || 7);
+      if (typeof render === 'function') render();
+    }
+  }, true);
 })();
