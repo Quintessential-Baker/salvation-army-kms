@@ -7504,3 +7504,342 @@ document.addEventListener('click', (e) => {
     }
   }, true);
 })();
+
+
+
+
+// === KMS_PAGE_GUIDE_TIPS_SYSTEM ===
+(function initKmsPageGuideTips() {
+  if (window.__kmsPageGuideTipsWired) return;
+  window.__kmsPageGuideTipsWired = true;
+
+  const STORAGE_PREF_KEY = "kms_dismissed_page_guides_v1";
+  const GUIDES = {
+  "dashboard": {
+    "title": "Home Dashboard — Shift Command Center",
+    "summary": "Start every shift here to review active kitchen announcements, expiring storage alerts, and today's meal status.",
+    "steps": [
+      "Check Announcements & Reminders for holiday closures, vendor deadlines, or special prep notes.",
+      "Watch for red or amber alerts flagging low stock or storage containers expiring today.",
+      "Use the top navigation tabs to move straight into morning prep, stock counts, food safety, or EOD closeout."
+    ],
+    "tip": "Standard service runs Mon/Tue/Wed/Fri (11:30 AM – 12:30 PM); Thursday is reserved for prep, inventory, and admin."
+  },
+  "stock": {
+    "title": "Living Stock & Par Levels",
+    "summary": "Track exact on-hand quantities across all 6 storage zones and keep par targets accurate.",
+    "steps": [
+      "Use the search bar or location dropdown to jump straight to Walk-In Cooler, Freezer, or Stockroom items.",
+      "Tap − / + for quick shelf adjustments, or use Undo − / + in the banner if you tap by mistake.",
+      "Managers can use Edit, + Add Item, or Bulk Edit / Delete to maintain SKUs, units, and par levels."
+    ],
+    "tip": "Routine meal deductions happen automatically during EOD Closeout — you don't need to subtract cooked meals manually here."
+  },
+  "orders": {
+    "title": "Orders & Purchase Requests",
+    "summary": "Build accurate Jordan Banana and Marberger Dairy orders from upcoming menus, par levels, and current stock.",
+    "steps": [
+      "Pick your Vendor and Order Window (Next Day, Weekly 7-Day, or Monthly 30-Day) in the top banner.",
+      "Use Quick Add From Vendor Catalog for special items, or click + Request on any suggested shortage.",
+      "Review Pending Approval POs, adjust quantities if needed, and approve/place orders when ready."
+    ],
+    "tip": "Finalize monthly bulk orders by the 3rd Friday of each month so deliveries arrive ahead of the new menu cycle."
+  },
+  "receive": {
+    "title": "PO Check-In & In-Kind Donations",
+    "summary": "Check in arriving vendor deliveries against invoices and log community food donations with printable tax receipts.",
+    "steps": [
+      "Select an Approved & On Order PO, enter actual quantities received (0 if shorted), and verify invoice totals.",
+      "Case packs automatically convert into base kitchen units (e.g., 1 case → +6 cans) in Living Stock.",
+      "Use the In-Kind Donation form below to log food bank or donor drop-offs and print IRS tax receipts."
+    ],
+    "tip": "Enter scale weight (lb) for catch-weight meats like Deli Ham or Pork Tenderloin so unit costs stay exact."
+  },
+  "records": {
+    "title": "Blind Count, Store-Use & Waste (\"Crack\")",
+    "summary": "Run Friday physical inventory audits and log unscheduled kitchen pulls, spoilage, or dropped items.",
+    "steps": [
+      "Use the Store-Use & Waste Logger for dropped, spoiled, or extra pantry pulls not tied to a scheduled meal.",
+      "On Fridays, select a storage zone and enter physical shelf counts in the Blind Audit to catch variances.",
+      "Managers can click Undo & Restore on any same-day deduction to reverse an accidental entry."
+    ],
+    "tip": "Logging waste and store-use daily keeps Living Stock accurate all week and makes Friday counts fast."
+  },
+  "menu": {
+    "title": "Menu & Daily Service Sheet",
+    "summary": "Plan Mon/Tue/Wed/Fri hot lunches, check stored leftovers on leftover days, and print daily/weekly/monthly menus.",
+    "steps": [
+      "Assign a recipe or custom meal to each service day and adjust Planned portions as needed.",
+      "On upcoming Leftovers days, check the Leftovers Ready in Storage bar to verify you have enough non-expired pans.",
+      "Use Print Menu Suite to print clean US Letter Daily, Weekly, or Monthly calendar sheets."
+    ],
+    "tip": "After lunch, use EOD Closeout (or Closeout: Stock & Leftovers) to deduct cooked stock and record actual patrons served."
+  },
+  "prep": {
+    "title": "Next-Day Prep Pulls & Thaw List",
+    "summary": "See every ingredient needed for the next service day, grouped by storage zone with automatic shortage alerts.",
+    "steps": [
+      "Review the highlighted next service meal and its scaled target portion count at the top.",
+      "Check off items by zone (Freezer, Walk-In Cooler, Stockroom) as you pull proteins to thaw and stage dry goods.",
+      "Click Print Prep Sheet (Letter) to clip a clean pull list to the prep table."
+    ],
+    "tip": "Always pull ingredients using FIFO (First-In, First-Out) and check the stored leftovers list before opening new cases."
+  },
+  "recipes": {
+    "title": "Recipes & 40–80 Portion Scaler",
+    "summary": "Standardized kitchen recipes with dynamic portion scaling, FDA Big 9 allergen flags, and printable recipe cards.",
+    "steps": [
+      "Pick any recipe from the bank and adjust the Portion Scaler (40–80+ servings) to recalculate kitchen amounts.",
+      "Check allergen badges and yield notes before starting prep.",
+      "Click Print Recipe Sheet (or QR Card) for a clean laminated station reference."
+    ],
+    "tip": "Linking recipe ingredients to Living Stock items powers automatic prep pulls, order suggestions, and closeout deductions."
+  },
+  "safety": {
+    "title": "Daily Temps & Cleaning Log (HACCP)",
+    "summary": "Record required cooler, freezer, hot-holding, and cooking temperatures plus daily sanitation checks.",
+    "steps": [
+      "Log morning and pre-service temps for every cooler, freezer, hot well, and cooked entrée.",
+      "Verify critical limits: Coolers ≤41°F, Freezers ≤0°F, Hot Hold ≥135°F, Cook/Reheat ≥165°F.",
+      "Check off daily sanitation tasks and click Print Daily Safety Log (Letter) for your compliance binder."
+    ],
+    "tip": "Cool hot leftovers using the 2-stage rule: 135°F → 70°F within 2 hours, and ≤41°F within 6 hours total."
+  },
+  "storage": {
+    "title": "Storage & Date Labels (FIFO Day-Dots)",
+    "summary": "Track every leftover pan and salad bar container by expiration date with one-tap Used, Toss, Print Label, and Restore.",
+    "steps": [
+      "Use the filter pills (Cooked Leftovers, Salad Bar, Walk-In Cooler, Freezers) to audit any zone fast.",
+      "Tap Used when a pan is served, Toss when discarded, or Label to print a Day-Dot container tag.",
+      "Tossed something by mistake? Expand Recently Used or Tossed at the bottom and click Restore."
+    ],
+    "tip": "ServSafe 7-Day Rule: Ready-to-eat cooked TCS food held ≤41°F has a maximum 7-day shelf life (prep day counts as Day 1)."
+  },
+  "checklists": {
+    "title": "Operational Checklists (Daily, Weekly & Monthly)",
+    "summary": "Sign off routine kitchen opening, closing, Thursday deep-clean, and monthly maintenance tasks.",
+    "steps": [
+      "Switch between Daily, Weekly, and Monthly tabs in the top right banner.",
+      "Check off each task as completed — your name and timestamp are stamped automatically.",
+      "Use Print Checklist (Letter) when you need a paper copy for volunteers."
+    ],
+    "tip": "Daily closing tasks are also mirrored right inside Step 5 of EOD Closeout so you only have to check them off once."
+  },
+  "forecasting": {
+    "title": "Attendance & Demand Forecast",
+    "summary": "Compare Planned, Prepared, and Actual Patrons Served over time to dial in accurate batch sizes and cut waste.",
+    "steps": [
+      "Switch horizons (Days, Weeks, Months) or test What-If meal and weather/circumstance filters.",
+      "Review the Planned vs. Prepared vs. Served history to spot high-turnout entrées and slower days.",
+      "Every EOD Closeout updates your actual served history and refines upcoming portion suggestions automatically."
+    ],
+    "tip": "Keeping actual served counts accurate prevents over-cooking and keeps monthly vendor orders lean."
+  },
+  "eod": {
+    "title": "EOD Closeout — 5-Step End-of-Shift Hub",
+    "summary": "Complete every post-lunch and closing requirement in order from one single screen before 2:30 PM lock-up.",
+    "steps": [
+      "Step 1: Run Closeout: Stock & Leftovers to deduct cooked stock, Day-Dot leftovers, and log patrons served.",
+      "Steps 2–3: Confirm all daily Temps are logged and clear any expired storage containers.",
+      "Steps 4–5: Log any extra waste/crack if needed, check off Daily Sanitation, and click Sign Off & Lock Screen."
+    ],
+    "tip": "Watch the X / 5 Ready badge in the top banner — when it turns green (5 / 5 Ready), your shift is completely closed out."
+  },
+  "report": {
+    "title": "Executive, Waste & Grant Reports",
+    "summary": "Generate leadership summaries, meal counts, food waste valuations, and donation reports for Butler Corps & grants.",
+    "steps": [
+      "Choose your reporting period (Month, Last 30/90 Days, YTD, or Last 12 Months) at the top.",
+      "Review meals served, donation value, vendor spend, and waste metrics across the summary cards.",
+      "Click Print / Save PDF to export clean US Letter reports for Corps Officers and grant filings."
+    ],
+    "tip": "Financial figures and unit prices are automatically restricted to Manager and Admin accounts."
+  },
+  "users": {
+    "title": "Users, Roster & Announcements",
+    "summary": "Manage staff and volunteer accounts, PINs, role permissions, scheduled announcements, and the accountability log.",
+    "steps": [
+      "Add new Staff or Volunteers with personal PINs and assign the appropriate access role.",
+      "Post or schedule kitchen announcements (holiday closures, order reminders) that appear on Home.",
+      "Filter the Real-Time Accountability Feed by user or category to audit stock, menu, or safety actions."
+    ],
+    "tip": "Have every team member sign in with their own PIN and lock shared tablets when stepping away."
+  },
+  "help": {
+    "title": "Help, SOPs & Volunteer Training Center",
+    "summary": "Access Butler, PA kitchen SOPs, ServSafe quick references, interactive walkthroughs, and training acknowledgments.",
+    "steps": [
+      "Review the Butler Kitchen Quick Guide covering shifts, temps, 3-compartment sink, and FIFO rules.",
+      "Use Interactive Guided Tour or System Self-Test from Tools ▾ to train new volunteers.",
+      "Managers can assign policy updates and verify team completion records."
+    ],
+    "tip": "Need to re-read the tip banners on every tab? Click Reset All Guides on any page tip bar."
+  }
+};
+
+  function getUserKey() {
+    const u = (typeof getActiveUser === "function" && getActiveUser()) || null;
+    return (u && u.id) ? String(u.id) : "default";
+  }
+  function loadDismissedMap() {
+    try {
+      const raw = localStorage.getItem(STORAGE_PREF_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return (parsed && typeof parsed === "object") ? parsed : {};
+    } catch (_) { return {}; }
+  }
+  function saveDismissedMap(map) {
+    try { localStorage.setItem(STORAGE_PREF_KEY, JSON.stringify(map)); } catch (_) {}
+  }
+  function isDismissed(tab) {
+    const map = loadDismissedMap();
+    const uMap = map[getUserKey()];
+    return Boolean(uMap && uMap[tab]);
+  }
+  function setDismissed(tab, val) {
+    const map = loadDismissedMap();
+    const uk = getUserKey();
+    if (!map[uk] || typeof map[uk] !== "object") map[uk] = {};
+    if (val) map[uk][tab] = true;
+    else delete map[uk][tab];
+    saveDismissedMap(map);
+  }
+  function resetAllDismissed() {
+    const map = loadDismissedMap();
+    delete map[getUserKey()];
+    saveDismissedMap(map);
+  }
+
+  let lastSig = "";
+  let collapsedTabs = {};
+
+  function getCurrentTab() {
+    const raw = (typeof state !== "undefined" && state && state.activeTab) ? String(state.activeTab) : "dashboard";
+    if (raw === "forecast") return "forecasting";
+    return GUIDES[raw] ? raw : "dashboard";
+  }
+  function isScreenLocked() {
+    const mainEl = document.getElementById("app-main");
+    return Boolean(
+      (typeof state !== "undefined" && state && state.isLocked) ||
+      !mainEl ||
+      mainEl.classList.contains("hidden") ||
+      /kitchen os locked|sign in & unlock/i.test(document.body.innerText || "")
+    );
+  }
+
+  function syncPageGuideBanner(force) {
+    const mainEl = document.getElementById("app-main");
+    let host = document.getElementById("kms-page-guide-host");
+
+    if (isScreenLocked()) {
+      if (host) host.innerHTML = "";
+      lastSig = "LOCKED";
+      return;
+    }
+    if (!host && mainEl && mainEl.parentElement) {
+      host = document.createElement("div");
+      host.id = "kms-page-guide-host";
+      host.className = "no-print max-w-6xl w-full mx-auto px-3 sm:px-5 pt-3";
+      mainEl.parentElement.insertBefore(host, mainEl);
+    }
+    if (!host) return;
+
+    const tab = getCurrentTab();
+    const guide = GUIDES[tab];
+    if (!guide) { host.innerHTML = ""; return; }
+
+    const dismissed = isDismissed(tab);
+    const collapsed = Boolean(collapsedTabs[tab]);
+    const sig = tab + "|" + (dismissed ? "1" : "0") + "|" + (collapsed ? "1" : "0") + "|" + getUserKey();
+    if (!force && sig === lastSig) return;
+    lastSig = sig;
+
+    if (dismissed) {
+      host.innerHTML = `<div class="flex items-center justify-end"><button type="button" data-pg-reopen="${esc(tab)}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border border-[var(--line)] bg-[var(--card)] text-[#1b365d] hover:border-[#1b365d] shadow-sm transition"><span class="w-4 h-4 rounded-full bg-[#1b365d] text-white inline-flex items-center justify-center text-[10px] font-black">?</span><span>Show Page Guide &amp; Tips</span></button></div>`;
+      return;
+    }
+
+    const stepsHtml = collapsed ? '' : (`
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-2 pt-1">
+        ${guide.steps.map((step, idx) => `<div class="p-2.5 rounded-lg border border-[var(--line)] bg-black/[0.02] flex items-start gap-2"><span class="w-5 h-5 rounded-full bg-[#b3122b] text-white inline-flex items-center justify-center text-[10px] font-black shrink-0 mt-0.5">${idx + 1}</span><span class="leading-snug opacity-90">${esc(step)}</span></div>`).join("")}
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--line)] text-[11px]">
+        <div class="opacity-85"><strong class="text-[#1b365d]">Kitchen Tip:</strong> ${esc(guide.tip)}</div>
+        <button type="button" data-pg-reset-all="1" class="opacity-70 hover:opacity-100 underline font-semibold shrink-0">Reset All Guides</button>
+      </div>`);
+
+    host.innerHTML = `
+      <div class="kms-card p-3.5 border-l-4 border-l-[#1b365d] space-y-2.5 text-xs">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div class="flex items-start gap-2.5 min-w-0">
+            <span class="w-6 h-6 rounded-lg bg-[#1b365d] text-white inline-flex items-center justify-center text-xs font-black shrink-0 mt-0.5">?</span>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-[10px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#1b365d]/10 text-[#1b365d]">Helpful Guide</span>
+                <h3 class="text-xs sm:text-sm font-black tracking-tight">${esc(guide.title)}</h3>
+              </div>
+              <p class="text-xs opacity-80 mt-0.5">${esc(guide.summary)}</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+            <button type="button" data-pg-toggle="${esc(tab)}" class="kms-btn-alt px-2.5 py-1 text-[11px] font-bold">${collapsed ? "Show Steps" : "Hide Steps"}</button>
+            <button type="button" data-pg-dismiss="${esc(tab)}" class="kms-btn-navy px-2.5 py-1 text-[11px] font-bold">Got It &mdash; Dismiss</button>
+          </div>
+        </div>
+        ${stepsHtml}
+      </div>`;
+  }
+
+  document.addEventListener("click", (e) => {
+    const dismissBtn = e.target?.closest?.("[data-pg-dismiss]");
+    if (dismissBtn) {
+      e.preventDefault();
+      setDismissed(dismissBtn.getAttribute("data-pg-dismiss"), true);
+      syncPageGuideBanner(true);
+      if (typeof showToast === "function") showToast("Guide dismissed for this page. Tap ? Show Page Guide & Tips anytime to review.");
+      return;
+    }
+    const reopenBtn = e.target?.closest?.("[data-pg-reopen]");
+    if (reopenBtn) {
+      e.preventDefault();
+      const tab = reopenBtn.getAttribute("data-pg-reopen");
+      setDismissed(tab, false);
+      collapsedTabs[tab] = false;
+      syncPageGuideBanner(true);
+      return;
+    }
+    const toggleBtn = e.target?.closest?.("[data-pg-toggle]");
+    if (toggleBtn) {
+      e.preventDefault();
+      const tab = toggleBtn.getAttribute("data-pg-toggle");
+      collapsedTabs[tab] = !collapsedTabs[tab];
+      syncPageGuideBanner(true);
+      return;
+    }
+    if (e.target?.closest?.("[data-pg-reset-all]")) {
+      e.preventDefault();
+      resetAllDismissed();
+      collapsedTabs = {};
+      syncPageGuideBanner(true);
+      if (typeof showToast === "function") showToast("All page guides restored across every tab.");
+      return;
+    }
+    if (e.target?.closest?.("#btn-quick-help")) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const tab = getCurrentTab();
+      const cur = isDismissed(tab);
+      setDismissed(tab, !cur);
+      if (cur) collapsedTabs[tab] = false;
+      syncPageGuideBanner(true);
+    }
+  }, true);
+
+  const mainEl = document.getElementById("app-main");
+  if (mainEl) {
+    new MutationObserver(() => syncPageGuideBanner(false)).observe(mainEl, { childList: true });
+  }
+  setInterval(() => syncPageGuideBanner(false), 600);
+  setTimeout(() => syncPageGuideBanner(true), 120);
+})();
