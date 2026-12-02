@@ -111,7 +111,129 @@ export function renderHelp(main) {
 // Compatibility exports for remaining imports (banners intentionally empty)
 export function renderPageGuideBanner() { return ''; }
 export function tourState() { return ''; }
-export function getRoleTourSteps() { return []; }
+export function getRoleTourSteps() {
+  const user = (typeof getActiveUser === 'function' ? getActiveUser() : null) || (typeof state !== 'undefined' && state.currentUser) || { role: 'VOLUNTEER' };
+  const role = String(user.role || 'VOLUNTEER').toUpperCase();
+  const isStaff = role === 'STAFF' || role === 'MANAGER' || role === 'ADMIN';
+  const isMgr = role === 'MANAGER' || role === 'ADMIN';
+
+  const allSteps = [
+    {
+      tab: 'dashboard',
+      title: '1. Home Dashboard — Start Your Shift',
+      summary: 'Check active announcements, low-stock flags, and expiring storage alerts before prep begins.',
+      desc: 'Check active announcements, low-stock flags, and expiring storage alerts before prep begins.',
+      body: 'Start every shift here to see holiday closures, vendor reminders, and urgent food-safety alerts.',
+      tip: 'Mon/Tue/Wed/Fri lunch service runs 11:30 AM – 12:30 PM; Thursday is prep, inventory & admin.',
+      roles: ['VOLUNTEER', 'STAFF', 'MANAGER', 'ADMIN']
+    },
+    {
+      tab: 'menu',
+      title: '2. Menu & Daily Service Sheet',
+      summary: 'Review scheduled Mon/Tue/Wed/Fri hot lunches, target portions, and available leftovers.',
+      desc: 'Review scheduled Mon/Tue/Wed/Fri hot lunches, target portions, and available leftovers.',
+      body: 'Check upcoming meals, verify Leftovers Ready in Storage on leftover days, and print clean US Letter daily or weekly sheets.',
+      tip: 'Use Print Menu Suite whenever you need a paper copy for the kitchen board.',
+      roles: ['VOLUNTEER', 'STAFF', 'MANAGER', 'ADMIN']
+    },
+    {
+      tab: 'prep',
+      title: '3. Next-Day Prep & Thaw Pulls',
+      summary: 'Pull proteins to thaw and stage ingredients grouped by storage zone using FIFO.',
+      desc: 'Pull proteins to thaw and stage ingredients grouped by storage zone using FIFO.',
+      body: 'Check off each zone pull and watch for red shortage alerts before service day.',
+      tip: 'Always rotate oldest stock forward (First-In, First-Out).',
+      roles: ['VOLUNTEER', 'STAFF', 'MANAGER', 'ADMIN']
+    },
+    {
+      tab: 'recipes',
+      title: '4. Recipes & 40–80 Portion Scaler',
+      summary: 'Scale standardized kitchen recipes, review FDA Big 9 allergens, and print laminated cards.',
+      desc: 'Scale standardized kitchen recipes, review FDA Big 9 allergens, and print laminated cards.',
+      body: 'Adjust the serving slider to recalculate exact kitchen quantities automatically.',
+      tip: 'Check allergen badges before plating or serving.',
+      roles: ['VOLUNTEER', 'STAFF', 'MANAGER', 'ADMIN']
+    },
+    {
+      tab: 'stock',
+      title: '5. Living Stock & Par Levels',
+      summary: 'View and update on-hand quantities across all 6 storage zones.',
+      desc: 'View and update on-hand quantities across all 6 storage zones.',
+      body: 'Filter by Cooler, Freezer, or Stockroom and use − / + for quick shelf adjustments.',
+      tip: 'Cooked lunch deductions happen automatically in EOD Closeout.',
+      roles: ['STAFF', 'MANAGER', 'ADMIN']
+    },
+    {
+      tab: 'orders',
+      title: '6. Orders & Purchase Requests',
+      summary: 'Build Jordan Banana and Marberger Dairy orders from menu demand and par levels.',
+      desc: 'Build Jordan Banana and Marberger Dairy orders from menu demand and par levels.',
+      body: 'Filter by Vendor and Order Window, request shortages, or add catalog items directly to a PO.',
+      tip: 'Submit monthly bulk orders by the 3rd Friday of each month.',
+      roles: ['STAFF', 'MANAGER', 'ADMIN']
+    },
+    {
+      tab: 'receive',
+      title: '7. PO Check-In & In-Kind Donations',
+      summary: 'Reconcile arriving deliveries against invoices and print IRS donation tax receipts.',
+      desc: 'Reconcile arriving deliveries against invoices and print IRS donation tax receipts.',
+      body: 'Case packs automatically convert into base kitchen units in Living Stock when checked in.',
+      tip: 'Enter scale weight (lb) for catch-weight meats like Deli Ham or Pork Tenderloin.',
+      roles: ['STAFF', 'MANAGER', 'ADMIN']
+    },
+    {
+      tab: 'safety',
+      title: '8. Daily Temps & Cleaning Log (HACCP)',
+      summary: 'Record required cooler, freezer, hot-holding, and cooking temperatures plus sanitation.',
+      desc: 'Record required cooler, freezer, hot-holding, and cooking temperatures plus sanitation.',
+      body: 'Verify critical limits: Coolers ≤41°F, Freezers ≤0°F, Hot Hold ≥135°F, Cook/Reheat ≥165°F.',
+      tip: 'Cool hot leftovers 135°F → 70°F in 2h and ≤41°F within 6h total.',
+      roles: ['VOLUNTEER', 'STAFF', 'MANAGER', 'ADMIN']
+    },
+    {
+      tab: 'storage',
+      title: '9. Storage & Date Labels (FIFO Day-Dots)',
+      summary: 'Track every leftover pan and salad bar container by 7-day ServSafe expiration date.',
+      desc: 'Track every leftover pan and salad bar container by 7-day ServSafe expiration date.',
+      body: 'Tap Used when served, Toss when discarded, or Restore if a container was tapped by mistake.',
+      tip: 'Never mix fresh food into an older pan.',
+      roles: ['VOLUNTEER', 'STAFF', 'MANAGER', 'ADMIN']
+    },
+    {
+      tab: 'eod',
+      title: '10. EOD Closeout — 5-Step Shift Sign-Off',
+      summary: 'Complete post-lunch stock deduction, leftover tagging, temp checks, sanitation, and lock-up.',
+      desc: 'Complete post-lunch stock deduction, leftover tagging, temp checks, sanitation, and lock-up.',
+      body: 'Work top-to-bottom until the banner shows 5 / 5 Ready, then click Sign Off & Lock Screen.',
+      tip: 'Always lock shared kitchen tablets before leaving at 2:30 PM.',
+      roles: ['VOLUNTEER', 'STAFF', 'MANAGER', 'ADMIN']
+    },
+    {
+      tab: 'report',
+      title: '11. Executive, Waste & Grant Reports',
+      summary: 'Review meal counts, donation values, waste metrics, and print leadership PDFs.',
+      desc: 'Review meal counts, donation values, waste metrics, and print leadership PDFs.',
+      body: 'Switch reporting windows (Month, 30/90 Days, YTD) and print clean US Letter summaries.',
+      tip: 'Financial figures are visible only to Managers and Admins.',
+      roles: ['MANAGER', 'ADMIN']
+    },
+    {
+      tab: 'users',
+      title: '12. Users, PINs & Announcements',
+      summary: 'Manage staff/volunteer accounts, reset PINs, post shift notices, and review audit logs.',
+      desc: 'Manage staff/volunteer accounts, reset PINs, post shift notices, and review audit logs.',
+      body: 'Keep individual PINs current and schedule holiday or vendor reminders for the Home dashboard.',
+      tip: 'Every team member should sign in under their own personal PIN.',
+      roles: ['MANAGER', 'ADMIN']
+    }
+  ];
+
+  return allSteps.filter(s => {
+    if (isMgr) return true;
+    if (isStaff) return s.roles.includes('STAFF');
+    return s.roles.includes('VOLUNTEER');
+  });
+}
 export function lastDiagnosticReport() { return ''; }
 export function runSystemDiagnostics() { return ''; }
 export function showDiagnosticModal() { return ''; }

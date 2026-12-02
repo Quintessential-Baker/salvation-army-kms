@@ -39,7 +39,7 @@ import {
   renderHelp, renderPageGuideBanner, tourState, getRoleTourSteps,
   lastDiagnosticReport, runSystemDiagnostics, showDiagnosticModal,
   runTourStepDemo, restoreTourDemoSandbox
-} from './views/help.js?v=1796015404888';
+} from './views/help.js?v=1796211262872';
 
 let trainingStep = 0;
 
