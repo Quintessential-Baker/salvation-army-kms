@@ -22,7 +22,7 @@ window.getAlertConfig = window.getAlertConfig || function() { return Object.assi
 
 import { renderDashboard } from './views/dashboard.js?v=1796187650421';
 import { renderStock } from './views/stock.js';
-import { renderOrders } from './views/orders.js';
+import { renderOrders } from './views/orders.js?v=1796208786652';
 import { VENDOR_CATALOG, getCatalogMetaForItem, getEffectiveUnitPrice, committedAndNetAvailable } from './state.js';
 import { renderReceive, showDonationTaxReceiptModal } from './views/receive.js';
 import { renderMenu, showMenuPrintSuiteModal, showBulkMenuModal } from './views/menu.js?v=1796184073804';

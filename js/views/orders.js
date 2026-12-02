@@ -57,59 +57,134 @@ export function renderOrders(main) {
     </div>`;
   };
 
-  main.innerHTML = `<div class="space-y-4">
-    <div class="rounded-xl border-2 border-[#1b365d] overflow-hidden shadow-sm">
-      <div class="sa-hero-banner px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div class="text-[10px] font-bold uppercase tracking-widest text-amber-300">The Salvation Army · Butler, PA · Section 3: Procurement Pipeline</div>
-          <h2 class="text-base sm:text-lg font-black">1. Menu &amp; Par Suggestions → 2. Purchase Request → 3. Approve &amp; Place → 4. Check-In</h2>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <select id="ord-vendor-filter" class="px-2.5 py-1.5 rounded-lg bg-white text-slate-900 text-xs font-bold">
-            <option value="ALL" ${vFilter === 'ALL' ? 'selected' : ''}>All Vendors</option>
-            <option value="Jordan Banana" ${vFilter === 'Jordan Banana' ? 'selected' : ''}>Jordan Banana Only</option>
-            <option value="Marberger Dairy" ${vFilter === 'Marberger Dairy' ? 'selected' : ''}>Marberger Dairy Only</option>
-          </select>
-          <select id="order-hz" class="px-2.5 py-1.5 rounded-lg bg-white text-slate-900 text-xs font-bold">
-            <option value="1" ${hz === 1 ? 'selected' : ''}>Next Service Day (1-Day)</option>
-            <option value="7" ${hz === 7 ? 'selected' : ''}>Weekly Order (7-Day Menu + Par)</option>
-            <option value="30" ${hz === 30 ? 'selected' : ''}>Monthly Order (30-Day Menu BOM + Burn Rate + Par Floor)</option>
-          </select>
+  main.innerHTML = `
+    <div class="space-y-4">
+      <!-- Unified Salvation Army Hero Banner + Inline Filters -->
+      <div class="rounded-xl border-2 border-[#1b365d] overflow-hidden shadow-sm">
+        <div class="sa-hero-banner px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-lg bg-[#b3122b] text-white flex items-center justify-center font-black text-base shadow shrink-0">SA</div>
+            <div class="min-w-0">
+              <div class="text-[10px] font-bold uppercase tracking-widest text-amber-300">The Salvation Army &bull; Butler, PA &bull; Purchasing &amp; Vendor Orders</div>
+              <h2 class="text-base sm:text-lg font-black tracking-tight leading-tight">Orders &amp; Purchase Requests</h2>
+              <div class="text-xs text-white/85 mt-0.5">Suggest &rarr; Request &rarr; Approve &amp; Place &rarr; Check-In</div>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 no-print">
+            <select id="order-vendor" class="px-2.5 py-1.5 rounded-lg bg-white text-slate-900 text-xs font-bold border border-slate-300">
+              <option value="ALL" ${vFilter === 'ALL' ? 'selected' : ''}>All Vendors</option>
+              <option value="Jordan Banana" ${vFilter === 'Jordan Banana' ? 'selected' : ''}>Jordan Banana</option>
+              <option value="Marberger Dairy" ${vFilter === 'Marberger Dairy' ? 'selected' : ''}>Marberger Dairy</option>
+            </select>
+            <select id="order-hz" class="px-2.5 py-1.5 rounded-lg bg-white text-slate-900 text-xs font-bold border border-slate-300">
+              <option value="1" ${hz === 1 ? 'selected' : ''}>Next Service Day</option>
+              <option value="7" ${hz === 7 ? 'selected' : ''}>Weekly (7-Day)</option>
+              <option value="30" ${hz === 30 ? 'selected' : ''}>Monthly (30-Day)</option>
+            </select>
+            <button type="button" onclick="document.body.classList.remove('printing-modal'); window.print();" class="px-3 py-1.5 rounded-lg bg-white text-[#1b365d] text-xs font-extrabold shadow hover:bg-slate-100">Print</button>
+          </div>
         </div>
       </div>
-    </div>
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-      <div class="lg:col-span-7 kms-card p-4 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-2">
+
+      <!-- Compact Single-Row Quick Add From Vendor Catalog -->
+      <div class="kms-card p-3.5 no-print">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-[#1b365d]">Quick Add From Vendor Catalog</div>
+          <div class="text-[11px] opacity-70">Jordan Banana items auto-consolidate into one PO with the standard delivery fee.</div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end text-xs">
+          <label class="sm:col-span-5 font-semibold">Catalog Item
+            <select id="ord-cat-idx" class="kms-input w-full mt-1 text-xs py-1.5">
+              ${(VENDOR_CATALOG || []).map((c, idx) => `<option value="${idx}">[${esc(c.sku)}] ${esc(c.name)}${isMgr ? ` — $${Number(c.casePrice || 0).toFixed(2)}/${esc(c.orderUnit || 'cs')}` : ''} (${esc(c.packQty || 1)} ${esc(c.baseUnit || 'ea')})</option>`).join('')}
+            </select>
+          </label>
+          <label class="sm:col-span-3 font-semibold">Order Mode
+            <select id="ord-cat-mode" class="kms-input w-full mt-1 text-xs py-1.5">
+              <option value="case">Full Case / Bulk</option>
+              <option value="single">Single / Broken-Case (ea)</option>
+            </select>
+          </label>
+          <label class="sm:col-span-2 font-semibold">Qty
+            <input type="number" id="ord-cat-qty" step="0.5" min="0.5" value="1" class="kms-input w-full mt-1 text-xs text-center font-bold py-1.5" />
+          </label>
+          <div class="sm:col-span-2">
+            <button type="button" id="btn-ord-cat-add" class="kms-btn-primary w-full py-1.5 px-3 text-xs font-extrabold">+ Add to PO</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Suggested Order Table (Clean, Full-Width, No Cramped Inner Scroll Box) -->
+      <div class="kms-card p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 class="text-xs font-extrabold uppercase tracking-wide">Stage 1A · ${hz === 30 ? 'Monthly (30-Day)' : (hz === 1 ? 'Next-Day' : 'Weekly (7-Day)')} Suggestions (${suggestions.length})</h3>
-            <p class="text-[11px] opacity-75">Whole Case Packs Only: Floor(((Menu BOM + Par .00) − (On Hand + In Transit)) ÷ Case Pack) — zero padding</p>
+            <h3 class="text-sm font-black text-[#1b365d]">Suggested Order Items (${suggestions.length})</h3>
+            <p class="text-[11px] opacity-75">Based on ${hz === 30 ? '30-day' : (hz === 7 ? '7-day' : 'next-day')} planned meals, par levels, current stock, and items already on order.</p>
           </div>
-          <div class="flex flex-wrap gap-1.5">
-            <button type="button" id="btn-req-all-jb" class="kms-btn-primary px-2.5 py-1.5 text-xs font-bold">+ Request All Jordan Banana (${jbCount})</button>
-            <button type="button" id="btn-req-all-md" class="kms-btn-alt px-2.5 py-1.5 text-xs font-bold">+ Request All Marberger (${mdCount})</button>
+          <div class="flex flex-wrap items-center gap-2 no-print">
+            ${jbCount > 0 ? `<button type="button" id="btn-req-all-jb" class="kms-btn-primary px-3 py-1.5 text-xs font-extrabold">+ Request All Jordan Banana (${jbCount})</button>` : ''}
+            ${mdCount > 0 ? `<button type="button" id="btn-req-all-md" class="kms-btn-navy px-3 py-1.5 text-xs font-extrabold">+ Request All Marberger (${mdCount})</button>` : ''}
           </div>
         </div>
-        ${suggestions.length === 0 ? `<p class="text-xs opacity-70 py-4 text-center">All inventory items meet par &amp; planned menu servings for this window.</p>` : `<div class="max-h-80 overflow-y-auto divide-y divide-[var(--line)]/50 text-xs">${suggestions.map(sg => `<div class="py-2 flex items-center justify-between gap-2"><div><span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-black/10 mr-1">${esc(sg.sku)}</span><strong>${esc(sg.name)}</strong><div class="text-[11px] opacity-75 mt-0.5">${esc(sg.vendor)} · On Hand: <strong>${sg.onHand}</strong>${sg.inTransit ? ` (+${sg.inTransit} ord)` : ''} · Menu: <strong>${Number(sg.committed || 0).toFixed(2)}</strong> · Par: <strong>${Number(sg.parTarget || 0).toFixed(2)} ${esc(sg.baseUnit)}</strong></div></div><div class="flex items-center gap-2 shrink-0"><span class="font-bold">${sg.orderQty} ${esc(sg.unit)}${isMgr ? ` (${(sg.orderQty * sg.unitPrice).toFixed(2)})` : ''}</span><button type="button" data-add-sug-id="${esc(sg.itemId)}" class="kms-btn-alt px-2 py-1 text-[11px] font-bold">+ Request</button></div></div>`).join('')}</div>`}
+
+        ${suggestions.length === 0
+          ? '<div class="p-4 rounded-lg border border-dashed border-[var(--line)] text-center text-xs opacity-75">All stock levels cover the selected order window. Use Quick Add above for any special-order items.</div>'
+          : `<div class="overflow-x-auto rounded-lg border border-[var(--line)]">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr>
+                    <th class="py-2 px-3">Item &amp; SKU</th>
+                    <th class="py-2 px-3">Vendor</th>
+                    <th class="py-2 px-3">On Hand / Menu / Par</th>
+                    <th class="py-2 px-3 text-right">Suggested</th>
+                    <th class="py-2 px-3 text-right no-print">Action</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[var(--line)]">
+                  ${suggestions.map(sg => `
+                    <tr>
+                      <td class="py-2 px-3">
+                        <div class="font-bold">${esc(sg.name)}</div>
+                        <span class="font-mono text-[10px] opacity-70">${esc(sg.sku)}</span>
+                      </td>
+                      <td class="py-2 px-3 whitespace-nowrap opacity-85">${esc(sg.vendor)}</td>
+                      <td class="py-2 px-3 text-[11px] opacity-85 whitespace-nowrap">
+                        On Hand: <strong>${sg.onHand}</strong>${sg.inTransit ? ` <span class="text-emerald-700 font-bold">(+${sg.inTransit} ord)</span>` : ''}
+                        &bull; Menu: <strong>${Number(sg.committed || 0).toFixed(2).replace(/\.00$/, '')}</strong>
+                        &bull; Par: <strong>${sg.parTarget} ${esc(sg.baseUnit || '')}</strong>
+                      </td>
+                      <td class="py-2 px-3 text-right whitespace-nowrap font-bold">
+                        ${sg.orderQty} ${esc(sg.unit || '')}${isMgr && Number(sg.unitPrice || 0) > 0 ? ` <span class="font-normal opacity-75">($${(Number(sg.orderQty || 0) * Number(sg.unitPrice || 0)).toFixed(2)})</span>` : ''}
+                      </td>
+                      <td class="py-2 px-3 text-right whitespace-nowrap no-print">
+                        <button type="button" data-add-sug-id="${esc(sg.itemId)}" class="kms-btn-alt px-2.5 py-1 text-[11px] font-bold">+ Request</button>
+                      </td>
+                    </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>`}
       </div>
-      <div class="lg:col-span-5 kms-card p-4 space-y-3">
-        <div class="border-b border-[var(--line)] pb-2">
-          <h3 class="text-xs font-extrabold uppercase tracking-wide">Stage 1B · Add From Vendor Invoice Catalog</h3>
-          <p class="text-[11px] opacity-75">Order Full Case, Single Broken-Case (ea), or Catch-Weight (lb)</p>
-        </div>
-        <div class="space-y-2.5 text-xs">
-          <label class="block font-bold">Catalog Item<select id="ord-cat-idx" class="kms-input w-full mt-1">${VENDOR_CATALOG.map((c, idx) => `<option value="${idx}">[${esc(c.sku)}] ${esc(c.name)}${isMgr ? ` — ${c.casePrice.toFixed(2)}/${esc(c.orderUnit)}` : ''} (${c.packQty} ${esc(c.baseUnit)})</option>`).join('')}</select></label>
-          <div class="grid grid-cols-2 gap-2">
-            <label class="font-bold">Order Mode<select id="ord-cat-mode" class="kms-input w-full mt-1"><option value="case">Full Case / Bulk U/M</option><option value="single">Broken-Case Single (ea)</option></select></label>
-            <label class="font-bold">Quantity<input type="number" id="ord-cat-qty" step="0.5" min="0.5" value="1" class="kms-input w-full mt-1 text-center font-bold" /></label>
+
+      <!-- Purchase Order Pipeline: Pending Approval & Ordered / In Transit -->
+      <div class="${(requestedPOs.length || orderedPOs.length) ? 'space-y-4' : 'grid grid-cols-1 md:grid-cols-2 gap-3'}">
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#1b365d]">Pending Approval (${requestedPOs.length})</h3>
           </div>
-          <button type="button" id="btn-ord-cat-add" class="kms-btn-primary w-full py-2 text-xs font-bold">+ Add Line to Purchase Request</button>
-          <p class="text-[11px] opacity-70">Jordan Banana requests automatically consolidate into one PO and include the standard vendor delivery fee.</p>
+          ${requestedPOs.length === 0
+            ? '<div class="kms-card p-3.5 text-xs opacity-70">No purchase requests waiting for approval.</div>'
+            : requestedPOs.map(renderPOCard).join('')}
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#1b365d]">Approved &amp; On Order (${orderedPOs.length})</h3>
+          </div>
+          ${orderedPOs.length === 0
+            ? '<div class="kms-card p-3.5 text-xs opacity-70">No placed vendor orders currently awaiting delivery.</div>'
+            : orderedPOs.map(renderPOCard).join('')}
         </div>
       </div>
-    </div>
-    <div class="space-y-2.5"><div class="flex items-center justify-between gap-2"><h3 class="text-xs font-extrabold uppercase tracking-wide">Stage 2 · Requests for Purchase Awaiting Approval (${requestedPOs.length})</h3>${(requestedPOs.length > 1 && isMgr) ? `<button type="button" id="btn-clear-all-req-pos" class="kms-btn-alt px-2.5 py-1 text-[11px] font-bold text-red-600">Clear All Pending (${requestedPOs.length})</button>` : ''}</div>${requestedPOs.length === 0 ? `<div class="kms-card p-4 text-xs opacity-70">No pending purchase requests.</div>` : requestedPOs.map(renderPOCard).join('')}</div>
-    <div class="space-y-2.5"><h3 class="text-xs font-extrabold uppercase tracking-wide">Stage 3 · Approved &amp; Placed Vendor Orders (${orderedPOs.length})</h3>${orderedPOs.length === 0 ? `<div class="kms-card p-4 text-xs opacity-70">No orders currently awaiting delivery.</div>` : orderedPOs.map(renderPOCard).join('')}</div>
-    ${closedPOs.length ? `<div class="text-xs opacity-70">Recently closed invoices: ${closedPOs.map(p => esc(p.po_number || p.id)).join(', ')}</div>` : ''}
-  </div>`;
+
+      ${closedPOs.length ? `<div class="text-[11px] opacity-70 px-1">Recently closed invoices: ${closedPOs.map(p => esc(p.po_number || p.id)).join(', ')}</div>` : ''}
+    </div>`;
 }
