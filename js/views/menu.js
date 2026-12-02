@@ -422,8 +422,13 @@ export function renderMenu(main) {
   const getOpenPlannedPortions = (mp, ds) => {
     if (isClosedDay(mp, ds)) return 0;
     if (mp && mp.status === 'SERVED' && Number(mp.served_portions) > 0) return Number(mp.served_portions);
-    if (mp && Number(mp.planned_portions) > 0) return Number(mp.planned_portions);
-    return getLearnedPlanned(mp, ds);
+    const isPinned = Boolean(state._manualPlannedDates && state._manualPlannedDates[ds]);
+    if (isPinned && mp && Number(mp.planned_portions) > 0) return Number(mp.planned_portions);
+    const learned = getLearnedPlanned(mp, ds);
+    if (mp && ds >= today && Number(mp.planned_portions) !== learned) {
+      mp.planned_portions = learned;
+    }
+    return learned;
   };
 
   // === DAILY KITCHEN PRODUCTION SHEET VIEW ===
@@ -750,7 +755,6 @@ export function renderMenu(main) {
               <button type="button" data-mp-range="${k}" class="px-3 py-1.5 rounded-lg text-xs font-bold border ${rangeMode === k ? 'bg-[#1b365d] text-white border-[#1b365d]' : 'kms-btn-alt border-[var(--line)]'}">${lbl}</button>
             `).join('')}
           </div>
-          ${canEdit ? '<button type="button" id="btn-mp-relearn-all" class="kms-btn-alt px-3 py-1.5 rounded-lg text-xs font-bold border border-[#1b365d]/30 text-[#1b365d]" title="Recalculate upcoming Planned portions from past served counts">Auto-Plan from History</button>' : ''}
           <div class="text-[11px] text-slate-500 font-semibold">
             Showing <strong>${visibleDates.length}</strong> Mon/Tue/Wed/Fri dates &bull; Thursdays reserved for Prep &amp; Pantry
           </div>

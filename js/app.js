@@ -23,7 +23,7 @@ import { renderStock } from './views/stock.js';
 import { renderOrders } from './views/orders.js';
 import { VENDOR_CATALOG, getCatalogMetaForItem, getEffectiveUnitPrice, committedAndNetAvailable } from './state.js';
 import { renderReceive, showDonationTaxReceiptModal } from './views/receive.js';
-import { renderMenu, showMenuPrintSuiteModal, showBulkMenuModal } from './views/menu.js?v=1796179189224';
+import { renderMenu, showMenuPrintSuiteModal, showBulkMenuModal } from './views/menu.js?v=1796179231746';
 import { renderPrep } from './views/prep.js';
 import { renderRecipes, COMMUNITY_KITCHEN_STARTERS } from './views/recipes.js';
 import { renderSafety, showBlankSafetySheetModal, showManualSafetyEntryModal } from './views/safety.js?v=1796147675579';
@@ -6794,21 +6794,6 @@ document.addEventListener('click', (e) => {
       return;
     }
 
-    // One-click Auto-Plan from History
-    if (e.target.closest('#btn-mp-relearn-all')) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      const count = relearnUpcomingPlanned(true);
-      if (typeof saveState === 'function') saveState();
-      if (typeof render === 'function') render();
-      if (typeof showToast === 'function') {
-        showToast(count > 0
-          ? `Updated ${count} upcoming service day(s) from learned attendance history.`
-          : 'All upcoming Planned portions already match learned attendance history.');
-      }
-      return;
-    }
-
     const rangeBtn = e.target.closest('[data-mp-range]');
     if (rangeBtn) {
       e.preventDefault();
@@ -7023,9 +7008,15 @@ document.addEventListener('click', (e) => {
       e.stopImmediatePropagation();
       const ds = planInp.getAttribute('data-mp-planned');
       const mp = getOrCreateMenuEntry(ds);
-      mp.planned_portions = Math.max(0, parseInt(planInp.value || '0', 10) || 0);
+      const raw = String(planInp.value || '').trim();
       state._manualPlannedDates = state._manualPlannedDates || {};
-      state._manualPlannedDates[ds] = true;
+      if (!raw) {
+        delete state._manualPlannedDates[ds];
+        mp.planned_portions = computeLearnedPortions(ds, mp);
+      } else {
+        mp.planned_portions = Math.max(0, parseInt(raw, 10) || 0);
+        state._manualPlannedDates[ds] = true;
+      }
       if (typeof saveState === 'function') saveState();
       if (typeof render === 'function') render();
       return;
@@ -7045,4 +7036,26 @@ document.addEventListener('click', (e) => {
       if (typeof render === 'function') render();
     }
   }, true);
+
+  // __autoRelearnOnDataEntry: keep upcoming unpinned Planned portions synced automatically after any bulk import or cloud load
+  document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (form && (form.id === 'form-bulk-menu-paste' || form.id === 'form-bulk-menu-grid')) {
+      setTimeout(() => {
+        if (relearnUpcomingPlanned(false) > 0) {
+          if (typeof saveState === 'function') saveState();
+          if (typeof render === 'function') render();
+        }
+      }, 120);
+    }
+  });
+
+  setTimeout(() => {
+    try {
+      if (relearnUpcomingPlanned(false) > 0) {
+        if (typeof saveState === 'function') saveState();
+        if (typeof render === 'function') render();
+      }
+    } catch (_) {}
+  }, 2500);
 })();
