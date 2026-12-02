@@ -39,7 +39,7 @@ import {
   renderHelp, renderPageGuideBanner, tourState, getRoleTourSteps,
   lastDiagnosticReport, runSystemDiagnostics, showDiagnosticModal,
   runTourStepDemo, restoreTourDemoSandbox
-} from './views/help.js?v=1796211262872';
+} from './views/help.js?v=1796211616056';
 
 let trainingStep = 0;
 
@@ -388,6 +388,7 @@ export function render() {
     const idx = Math.min(tourState.stepIndex, Math.max(0, steps.length - 1));
     const step = steps[idx];
     if (step) {
+      if (!tourState.completedTabs) tourState.completedTabs = {};
       tourState.completedTabs[step.tab] = true;
       const pct = Math.round(((idx + 1) / steps.length) * 100);
       const banner = document.createElement('div');
@@ -425,7 +426,19 @@ export function render() {
   checkMandatoryModals();
 }
 
-setRenderCallback(render);
+setRenderCallback(() => {
+  // Never wipe the PIN login form while locked if it is already rendered
+  if (state.isLocked && document.getElementById('form-unlock')) return;
+  // Never steal focus or erase text while the user is typing or inside an open modal
+  const ae = document.activeElement;
+  const isTyping = ae && /^(INPUT|TEXTAREA|SELECT)$/i.test(ae.tagName);
+  const modalOpen = Boolean(
+    document.getElementById('tc-login-modal') ||
+    document.querySelector('#modal-backdrop:not(.hidden), .kms-modal-open')
+  );
+  if (isTyping || modalOpen) return;
+  render();
+});
 
 // Modals & Helpers
 function showSwitchUserModal() {

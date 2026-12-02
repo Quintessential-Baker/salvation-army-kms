@@ -110,7 +110,7 @@ export function renderHelp(main) {
 
 // Compatibility exports for remaining imports (banners intentionally empty)
 export function renderPageGuideBanner() { return ''; }
-export function tourState() { return ''; }
+export const tourState = { active: false, stepIndex: 0, demoActive: false, demoNote: '', completedTabs: {} };
 export function getRoleTourSteps() {
   const user = (typeof getActiveUser === 'function' ? getActiveUser() : null) || (typeof state !== 'undefined' && state.currentUser) || { role: 'VOLUNTEER' };
   const role = String(user.role || 'VOLUNTEER').toUpperCase();
