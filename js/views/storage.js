@@ -227,6 +227,7 @@ export function renderStorage(main) {
                 <th class="py-1.5 px-2.5">Prepped &rarr; Expired</th>
                 <th class="py-1.5 px-2.5 text-center">Outcome</th>
                 <th class="py-1.5 px-2.5">By</th>
+                <th class="py-1.5 px-2.5 text-right no-print">Undo</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-[var(--line)]">
@@ -237,6 +238,7 @@ export function renderStorage(main) {
                   <td class="py-1.5 px-2.5">${esc(dLabel(t.prep_date))} &rarr; ${esc(dLabel(t.use_by_date))}</td>
                   <td class="py-1.5 px-2.5 text-center"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${t.status === 'USED' ? 'bg-emerald-100 text-emerald-900' : 'bg-red-100 text-red-900'}">${esc(t.status)}</span></td>
                   <td class="py-1.5 px-2.5 text-[11px]">${esc(t.closed_by || 'Staff')}</td>
+                <td class="py-1.5 px-2.5 text-right no-print whitespace-nowrap"><button type="button" data-restore-tag="${esc(t.id)}" class="kms-btn-alt px-2.5 py-1 text-[11px] font-bold">Restore</button></td>
                 </tr>`).join('')}
             </tbody>
           </table>

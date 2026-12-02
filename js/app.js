@@ -28,7 +28,7 @@ import { renderMenu, showMenuPrintSuiteModal, showBulkMenuModal } from './views/
 import { renderPrep } from './views/prep.js?v=1796183200660';
 import { renderRecipes, COMMUNITY_KITCHEN_STARTERS } from './views/recipes.js';
 import { renderSafety, showBlankSafetySheetModal, showManualSafetyEntryModal } from './views/safety.js?v=1796147675579';
-import { renderStorage } from './views/storage.js?v=1796183671151';
+import { renderStorage } from './views/storage.js?v=1796184577053';
 import { renderChecklists } from './views/checklists.js';
 import { renderForecasting, destroyForecastChart } from './views/forecasting.js?v=1796182703382';
 import { renderRecords } from './views/records.js?v=1796055294437';
@@ -7333,6 +7333,44 @@ document.addEventListener('click', (e) => {
           </div>
         </div>
       `);
+      return;
+    }
+
+    // Restore / Undo a Tossed or Used storage container back to Active Storage
+    const restoreBtn = e.target?.closest?.('[data-restore-tag]');
+    if (restoreBtn) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const tagId = restoreBtn.getAttribute('data-restore-tag');
+      const tag = (state.storageTags || []).find(x => x && String(x.id) === String(tagId));
+      if (!tag) return;
+      const prevStatus = tag.status;
+      tag.status = 'STORED';
+      tag.closed_by = '';
+      tag.closed_at = '';
+
+      // If it had been marked tossed/discarded from closeout, clean up its matching Post-Service Discard waste entry
+      if (prevStatus === 'DISCARDED' && Array.isArray(state.transactions)) {
+        const cleanItemName = String(tag.item_name || '').replace(/\s*\(leftover\)\s*/ig, '').trim().toLowerCase();
+        const txIdx = state.transactions.findIndex(tx =>
+          tx &&
+          tx.tx_type === 'WASTE' &&
+          tx.source === 'Post-Service Discard' &&
+          tx.tx_date === tag.prep_date &&
+          cleanItemName &&
+          String(tx.item_name || '').toLowerCase().includes(cleanItemName)
+        );
+        if (txIdx !== -1) {
+          state.transactions.splice(txIdx, 1);
+        }
+      }
+
+      if (typeof logActivity === 'function') {
+        try { logActivity('STORAGE RESTORE', 'Restored ' + (tag.item_name || tagId) + ' back to active storage'); } catch (_) {}
+      }
+      if (typeof saveState === 'function') saveState();
+      if (typeof render === 'function') render();
+      if (typeof showToast === 'function') showToast('Restored ' + (tag.item_name || 'item') + ' to Active Containers in Storage!');
       return;
     }
 
