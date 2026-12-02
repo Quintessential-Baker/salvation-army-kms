@@ -616,6 +616,8 @@ export function renderMenu(main) {
     const circVal = (mp && mp.circumstance) || 'Normal Day';
     const sidesVal = (mp && mp.note) || '';
     const hasMeal = Boolean(rec || isLeftovers || (mp && mp.custom_title));
+    const closeMeta = (mp && mp.prep_checked_items && mp.prep_checked_items._closeout) || null;
+    const stockDeducted = Boolean((mp && mp.prep_deducted) || (closeMeta && closeMeta.deducted));
     const selectVal = rec ? rec.id : (isLeftovers ? '__LEFTOVERS__' : '');
 
     let borderAccent = 'border-l-[#1b365d]';
@@ -640,11 +642,12 @@ export function renderMenu(main) {
           <div class="flex flex-wrap items-center gap-2">
             <span class="text-sm font-black text-[#1b365d]">${esc(dLabel(ds))}</span>
             ${isToday ? '<span class="px-2 py-0.5 rounded-full bg-[#b3122b] text-white text-[10px] font-extrabold uppercase tracking-wider">TODAY</span>' : ''}
-            ${statusBadge}
+            ${statusBadge}${closeMeta ? ` <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-900 border border-indigo-200 text-[10px] font-bold">COOKED ${closeMeta.cooked_portions} &bull; ${closeMeta.leftover_portions} LEFT</span>` : ''}${stockDeducted ? ' <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold">STOCK UPDATED</span>' : ''}
             ${circVal === 'Holiday Meal' ? '<span class="px-2 py-0.5 rounded bg-red-100 text-[#b3122b] text-[10px] font-extrabold uppercase">HOLIDAY MEAL</span>' : ''}
             ${!rec && !isLeftovers && mp && mp.custom_title ? `<span class="text-xs font-semibold text-slate-700">&mdash; ${esc(mp.custom_title)}</span>` : ''}
           </div>
           <div class="flex flex-wrap items-center gap-1.5 text-[11px] no-print">
+            ${hasMeal && canEdit ? `<button type="button" data-mp-closeout="${esc(ds)}" class="px-2.5 py-1 rounded-lg ${stockDeducted ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-900' : 'bg-[#b3122b] hover:bg-[#991b1b] text-white'} font-bold">${stockDeducted ? 'Stock &amp; Leftovers ✓' : 'Closeout: Stock &amp; Leftovers'}</button>` : ''}
             ${hasMeal ? `<button type="button" data-mp-sheet="${esc(ds)}" class="px-2.5 py-1 rounded-lg bg-[#1b365d]/10 hover:bg-[#1b365d]/20 text-[#1b365d] font-bold">Daily Sheet</button>` : ''}
             <button type="button" data-mp-print-week="${esc(ds)}" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">Print Week</button>
             ${canEdit ? `

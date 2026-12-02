@@ -1,3 +1,4 @@
+import { showServiceCloseoutModal } from './service_closeout.js?v=1796182703382';
 import {localDateStr, closeModal, LOCATIONS, TEMP_CHECKS, CLEANING_TASKS, STOCK_UNITS, normStockUnit, cleanItemName, addDays, dLabel, parseFlexibleDate, nowStamp, uid, esc, normUnit, formatKitchenFraction, formatKitchenAmt, isAnnouncementActiveToday, showToast, openModal, askConfirm, SHELF_PRESETS, normalizeInventoryItem, serviceDaysBetween, allMonTueWedFriBetween } from './utils.js';
 // js/app.js?v=1796053455283'./utils.js';
 
@@ -23,13 +24,13 @@ import { renderStock } from './views/stock.js';
 import { renderOrders } from './views/orders.js';
 import { VENDOR_CATALOG, getCatalogMetaForItem, getEffectiveUnitPrice, committedAndNetAvailable } from './state.js';
 import { renderReceive, showDonationTaxReceiptModal } from './views/receive.js';
-import { renderMenu, showMenuPrintSuiteModal, showBulkMenuModal } from './views/menu.js?v=1796179966751';
+import { renderMenu, showMenuPrintSuiteModal, showBulkMenuModal } from './views/menu.js?v=1796182703382';
 import { renderPrep } from './views/prep.js';
 import { renderRecipes, COMMUNITY_KITCHEN_STARTERS } from './views/recipes.js';
 import { renderSafety, showBlankSafetySheetModal, showManualSafetyEntryModal } from './views/safety.js?v=1796147675579';
 import { renderStorage } from './views/storage.js';
 import { renderChecklists } from './views/checklists.js';
-import { renderForecasting, destroyForecastChart } from './views/forecasting.js?v=1796181026895';
+import { renderForecasting, destroyForecastChart } from './views/forecasting.js?v=1796182703382';
 import { renderRecords } from './views/records.js?v=1796055294437';
 import { renderReport } from './views/report.js?v=1796112302816';
 import { renderUsers } from './views/users.js';
@@ -7221,5 +7222,31 @@ document.addEventListener('click', (e) => {
     if (typeof showToast === 'function') {
       showToast('Saved ' + actual + ' patrons served for ' + ds + (recalcCount > 0 ? ' · Recalculated ' + recalcCount + ' upcoming day(s)' : '') + '!');
     }
+  }, true);
+})();
+
+
+// === SERVICE_CLOSEOUT_HANDLER ===
+(function wireServiceCloseout() {
+  if (window.__serviceCloseoutWired) return;
+  window.__serviceCloseoutWired = true;
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target?.closest?.('[data-mp-closeout]');
+    if (!btn) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const ds = btn.getAttribute('data-mp-closeout');
+    if (!ds) return;
+    showServiceCloseoutModal(ds, (res) => {
+      if (typeof render === 'function') render();
+      if (typeof showToast === 'function') {
+        const parts = [`Cooked ${res.cooked} / Served ${res.served}`];
+        if (res.deductedCount > 0) parts.push(`Deducted ${res.deductedCount} stock item(s)`);
+        if (res.savedLeftovers > 0) parts.push(`Tagged ${res.savedLeftovers} leftover(s) to FIFO`);
+        if (res.wasteCount > 0) parts.push(`Logged ${res.wasteCount} discarded`);
+        showToast(parts.join(' · '));
+      }
+    });
   }, true);
 })();

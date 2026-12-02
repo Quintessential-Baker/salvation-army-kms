@@ -310,7 +310,7 @@ export function renderForecasting(main) {
             <p class="text-xs text-slate-600">Pick a date and enter actual patrons served (or mark Closed). Upcoming planned portions update automatically.</p>
           </div>
           <div class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-700">
-            <strong>${esc(dLabel(formDate))}:</strong> ${esc(getMealTitle(formMp))} &bull; Planned: <strong>${formPlannedDisplay}</strong>
+            <strong>${esc(dLabel(formDate))}:</strong> ${esc(getMealTitle(formMp))} &bull; Planned: <strong>${formPlannedDisplay}</strong> <button type="button" data-mp-closeout="${esc(formDate)}" class="ml-2 px-2.5 py-0.5 rounded bg-[#1b365d] hover:bg-[#14294a] text-white text-[11px] font-bold">Cooked Stock &amp; Leftovers</button>
           </div>
         </div>
 
