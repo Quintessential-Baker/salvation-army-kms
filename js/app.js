@@ -29,7 +29,7 @@ import { renderRecipes, COMMUNITY_KITCHEN_STARTERS } from './views/recipes.js';
 import { renderSafety, showBlankSafetySheetModal, showManualSafetyEntryModal } from './views/safety.js?v=1796147675579';
 import { renderStorage } from './views/storage.js';
 import { renderChecklists } from './views/checklists.js';
-import { renderForecasting, destroyForecastChart } from './views/forecasting.js';
+import { renderForecasting, destroyForecastChart } from './views/forecasting.js?v=1796179711997';
 import { renderRecords } from './views/records.js?v=1796055294437';
 import { renderReport } from './views/report.js?v=1796112302816';
 import { renderUsers } from './views/users.js';
@@ -7058,4 +7058,193 @@ document.addEventListener('click', (e) => {
       }
     } catch (_) {}
   }, 2500);
+})();
+
+
+// === FORECASTING_V2_HANDLERS ===
+(function wireForecastingV2() {
+  if (window.__forecastingV2Wired) return;
+  window.__forecastingV2Wired = true;
+
+  function relearnFutureMenuPlans() {
+    const todayStr = typeof localDateStr === 'function' ? localDateStr() : new Date().toISOString().slice(0, 10);
+    let count = 0;
+    (state.menuPlan || []).forEach(m => {
+      if (!m || !m.service_date || m.service_date < todayStr) return;
+      if (m.status === 'SERVED' || m.status === 'CLOSED') return;
+      if (state._manualPlannedDates && state._manualPlannedDates[m.service_date]) return;
+      const mealRef = m.recipe_id || m.custom_title || '';
+      const circRef = m.circumstance || 'Normal Day';
+      const pred = typeof forecastWeekday === 'function' ? forecastWeekday(m.service_date, mealRef, circRef) : 35;
+      const learned = Math.max(10, Math.ceil(((Number(pred) || 35) * 1.05) / 5) * 5);
+      if (Number(m.planned_portions) !== learned) {
+        m.planned_portions = learned;
+        count++;
+      }
+    });
+    return count;
+  }
+
+  document.addEventListener('click', (e) => {
+    const root = e.target?.closest?.('#kms-forecasting-root');
+    if (!root) return;
+
+    if (e.target.closest('#btn-fc-bulk-past')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (typeof showBulkMenuModal === 'function') showBulkMenuModal();
+      return;
+    }
+
+    const modeBtn = e.target.closest('[data-fc-mode]');
+    if (modeBtn) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      state._fcViewMode = modeBtn.getAttribute('data-fc-mode') || 'actuals';
+      if (typeof render === 'function') render();
+      return;
+    }
+
+    const hzBtn = e.target.closest('[data-fc-hz]');
+    if (hzBtn) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      state.horizon = hzBtn.getAttribute('data-fc-hz') || 'days';
+      if (typeof saveState === 'function') saveState();
+      if (typeof render === 'function') render();
+      return;
+    }
+
+    if (e.target.closest('#btn-fc-reset-whatif')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      state._fcMealFilter = '';
+      state._fcCircFilter = 'Normal Day';
+      if (typeof render === 'function') render();
+      return;
+    }
+
+    const editBtn = e.target.closest('[data-fc-edit-date]');
+    if (editBtn) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      state._fcFormDate = editBtn.getAttribute('data-fc-edit-date');
+      state._fcFormStatusOverride = '';
+      if (typeof render === 'function') render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, true);
+
+  document.addEventListener('change', (e) => {
+    const root = e.target?.closest?.('#kms-forecasting-root');
+    if (!root) return;
+
+    if (e.target.id === 'fc-v2-date') {
+      e.stopImmediatePropagation();
+      state._fcFormDate = e.target.value;
+      state._fcFormStatusOverride = '';
+      if (typeof render === 'function') render();
+      return;
+    }
+
+    if (e.target.id === 'fc-v2-status') {
+      e.stopImmediatePropagation();
+      state._fcFormStatusOverride = e.target.value;
+      if (typeof render === 'function') render();
+      return;
+    }
+
+    if (e.target.id === 'fc-v2-whatif-meal') {
+      e.stopImmediatePropagation();
+      state._fcMealFilter = e.target.value || '';
+      if (typeof render === 'function') render();
+      return;
+    }
+
+    if (e.target.id === 'fc-v2-whatif-circ') {
+      e.stopImmediatePropagation();
+      state._fcCircFilter = e.target.value || 'Normal Day';
+      if (typeof render === 'function') render();
+    }
+  }, true);
+
+  document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (!form || form.id !== 'form-fc-log-v2') return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    const fd = new FormData(form);
+    const ds = String(fd.get('service_date') || '').trim();
+    const status = String(fd.get('service_status') || 'SERVED');
+    const circ = String(fd.get('circumstance') || 'Normal Day');
+    const note = String(fd.get('note') || '').trim();
+    if (!ds) return;
+
+    state.menuPlan = Array.isArray(state.menuPlan) ? state.menuPlan : [];
+    let mp = state.menuPlan.find(m => m.service_date === ds);
+    if (!mp) {
+      const pred = typeof forecastWeekday === 'function' ? forecastWeekday(ds, '', circ) : 35;
+      mp = {
+        id: typeof uid === 'function' ? uid('mp') : ('mp_' + ds),
+        service_date: ds,
+        recipe_id: '',
+        custom_title: '',
+        menu_type: 'RECIPE',
+        planned_portions: Math.max(10, Math.ceil(((Number(pred) || 35) * 1.05) / 5) * 5),
+        served_portions: null,
+        status: 'PLANNED',
+        circumstance: circ,
+        note: '',
+        logged_by: ''
+      };
+      state.menuPlan.push(mp);
+      state.menuPlan.sort((a, b) => String(a.service_date || '').localeCompare(String(b.service_date || '')));
+    }
+
+    const user = typeof getActiveUser === 'function' ? getActiveUser() : null;
+    if (status === 'CLOSED') {
+      mp.status = 'CLOSED';
+      mp.menu_type = 'CLOSED';
+      mp.recipe_id = '';
+      mp.custom_title = note || 'Closed — Holiday / No Service';
+      mp.planned_portions = 0;
+      mp.served_portions = 0;
+      mp.circumstance = 'Holiday Meal';
+      mp.note = note;
+      mp.logged_by = (user && user.name) || 'Staff';
+      relearnFutureMenuPlans();
+      state._fcFormStatusOverride = '';
+      if (typeof logActivity === 'function') { try { logActivity('SERVICE', 'Marked ' + ds + ' closed'); } catch (_) {} }
+      if (typeof saveState === 'function') saveState();
+      if (typeof render === 'function') render();
+      if (typeof showToast === 'function') showToast('Saved ' + ds + ' as Closed (0 served).');
+      return;
+    }
+
+    const actual = parseInt(String(fd.get('actual_served') || ''), 10);
+    if (isNaN(actual) || actual < 0) {
+      if (typeof showToast === 'function') showToast('Enter a valid number of patrons served.', 'warn');
+      return;
+    }
+
+    mp.status = 'SERVED';
+    mp.served_portions = actual;
+    mp.circumstance = circ;
+    mp.note = note;
+    mp.logged_by = (user && user.name) || 'Staff';
+    if (!mp.planned_portions || mp.planned_portions <= 0) {
+      const pred = typeof forecastWeekday === 'function' ? forecastWeekday(ds, mp.recipe_id || mp.custom_title || '', circ) : 35;
+      mp.planned_portions = Math.max(10, Math.ceil(((Number(pred) || 35) * 1.05) / 5) * 5);
+    }
+
+    const recalcCount = relearnFutureMenuPlans();
+    state._fcFormStatusOverride = '';
+    if (typeof logActivity === 'function') { try { logActivity('SERVICE', 'Logged ' + actual + ' patrons served on ' + ds); } catch (_) {} }
+    if (typeof saveState === 'function') saveState();
+    if (typeof render === 'function') render();
+    if (typeof showToast === 'function') {
+      showToast('Saved ' + actual + ' patrons served for ' + ds + (recalcCount > 0 ? ' · Recalculated ' + recalcCount + ' upcoming day(s)' : '') + '!');
+    }
+  }, true);
 })();
