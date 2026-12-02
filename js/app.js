@@ -32,7 +32,7 @@ import { renderRecipes, COMMUNITY_KITCHEN_STARTERS } from './views/recipes.js?v=
 import { renderSafety, showBlankSafetySheetModal, showManualSafetyEntryModal } from './views/safety.js?v=1796147675579';
 import { renderStorage } from './views/storage.js?v=1796209132305';
 import { renderChecklists } from './views/checklists.js';
-import { renderForecasting, destroyForecastChart } from './views/forecasting.js?v=1796214026920';
+import { renderForecasting, destroyForecastChart } from './views/forecasting.js?v=1796218384660';
 import { renderRecords } from './views/records.js?v=1796209132305';
 import { renderReport } from './views/report.js?v=1796112302816';
 import { renderUsers } from './views/users.js';
