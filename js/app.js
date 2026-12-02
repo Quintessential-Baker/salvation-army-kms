@@ -1,4 +1,4 @@
-import { renderEodCloseout } from './views/eod_closeout.js?v=1796185843228';
+import { renderEodCloseout } from './views/eod_closeout.js?v=1796186171975';
 import { showServiceCloseoutModal } from './service_closeout.js?v=1796183671151';
 import {localDateStr, closeModal, LOCATIONS, TEMP_CHECKS, CLEANING_TASKS, STOCK_UNITS, normStockUnit, cleanItemName, addDays, dLabel, parseFlexibleDate, nowStamp, uid, esc, normUnit, formatKitchenFraction, formatKitchenAmt, isAnnouncementActiveToday, showToast, openModal, askConfirm, SHELF_PRESETS, normalizeInventoryItem, serviceDaysBetween, allMonTueWedFriBetween } from './utils.js';
 // js/app.js?v=1796053455283'./utils.js';
@@ -7454,4 +7454,117 @@ document.addEventListener('click', (e) => {
   const bootTarget = document.getElementById('nav-groups') || document.body;
   if (bootTarget) mo.observe(bootTarget, { childList: true, subtree: true });
   setTimeout(placeEodTabBeforeAdmin, 100);
+})();
+
+
+// === CLEAN_SECTION_AND_SUBTAB_ORGANIZER ===
+(function organizeSectionsAndSubtabs() {
+  if (window.__cleanNavOrganizerWired) return;
+  window.__cleanNavOrganizerWired = true;
+
+  const SUBTAB_RENAMES = {
+    'Date Labels & Salad Bar': 'Storage & Date Labels',
+    'Served & Forecast': 'Attendance & Forecast',
+    'Users & Activity': 'Users & Roster'
+  };
+
+  function syncNavLayout() {
+    const groupsEl = document.getElementById('nav-groups');
+    const subtabsEl = document.getElementById('nav-subtabs');
+    if (!groupsEl) return;
+
+    // 1. Ensure a single top-level "EOD Closeout" button sits right before Admin
+    const existingEods = Array.from(groupsEl.querySelectorAll('[data-eod-top-nav="1"]'));
+    existingEods.slice(1).forEach(el => el.remove());
+
+    const adminBtn = Array.from(groupsEl.querySelectorAll('button, a')).find(el =>
+      !el.hasAttribute('data-eod-top-nav') && /admin/i.test(String(el.textContent || '').trim())
+    );
+
+    let eodBtn = groupsEl.querySelector('[data-eod-top-nav="1"]');
+    const isEodActive = typeof state !== 'undefined' && state && state.activeTab === 'eod';
+
+    if (!eodBtn) {
+      eodBtn = document.createElement('button');
+      eodBtn.type = 'button';
+      eodBtn.setAttribute('data-eod-top-nav', '1');
+      eodBtn.textContent = 'EOD Closeout';
+      if (adminBtn) {
+        eodBtn.className = adminBtn.className
+          .replace(/bg-[#b3122b]/g, '')
+          .replace(/text-white/g, '')
+          .trim();
+      } else {
+        eodBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold hover:bg-white/15';
+      }
+      eodBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        if (typeof state !== 'undefined' && state) {
+          state.activeTab = 'eod';
+          if (typeof render === 'function') render();
+          setTimeout(syncNavLayout, 0);
+        }
+      }, true);
+    }
+
+    if (adminBtn && adminBtn.parentElement === groupsEl) {
+      if (eodBtn.nextElementSibling !== adminBtn) {
+        groupsEl.insertBefore(eodBtn, adminBtn);
+      }
+    } else if (!eodBtn.parentElement) {
+      groupsEl.appendChild(eodBtn);
+    }
+
+    // Highlight EOD button when active; clear highlight when on other top tabs
+    const allTopButtons = Array.from(groupsEl.querySelectorAll('button, a'));
+    if (isEodActive) {
+      allTopButtons.forEach(b => {
+        if (b !== eodBtn) {
+          b.classList.remove('bg-[#b3122b]', 'text-white', 'active', 'aria-selected');
+          b.setAttribute('aria-current', 'false');
+        }
+      });
+      eodBtn.classList.add('bg-[#b3122b]', 'text-white');
+      eodBtn.setAttribute('aria-current', 'page');
+    } else {
+      eodBtn.classList.remove('bg-[#b3122b]', 'text-white');
+      eodBtn.setAttribute('aria-current', 'false');
+    }
+
+    // 2. Rename subtabs for clarity & hide empty subtab strip on Home / EOD Closeout
+    if (subtabsEl) {
+      Array.from(subtabsEl.querySelectorAll('button, a')).forEach(btn => {
+        const txt = String(btn.textContent || '').trim();
+        if (SUBTAB_RENAMES[txt]) {
+          btn.textContent = SUBTAB_RENAMES[txt];
+        }
+        if (/^eods*closeout$/i.test(String(btn.textContent || '').trim())) {
+          btn.remove();
+        }
+      });
+      const curTab = (typeof state !== 'undefined' && state && state.activeTab) || '';
+      const hasVisibleSubtabs = Array.from(subtabsEl.querySelectorAll('button, a')).some(el => {
+        const st = window.getComputedStyle(el);
+        return st.display !== 'none' && st.visibility !== 'hidden';
+      });
+      subtabsEl.classList.toggle('hidden', curTab === 'eod' || curTab === 'dashboard' || !hasVisibleSubtabs);
+    }
+  }
+
+  const origRender = typeof window.render === 'function' ? window.render : null;
+  if (origRender) {
+    window.render = function wrappedRender(...args) {
+      const res = origRender.apply(this, args);
+      syncNavLayout();
+      return res;
+    };
+  }
+
+  const target = document.querySelector('nav') || document.getElementById('nav-groups') || document.body;
+  if (target) {
+    const mo = new MutationObserver(() => syncNavLayout());
+    mo.observe(target, { childList: true, subtree: true });
+  }
+  setTimeout(syncNavLayout, 100);
 })();
