@@ -23,7 +23,7 @@ import { renderStock } from './views/stock.js';
 import { renderOrders } from './views/orders.js';
 import { VENDOR_CATALOG, getCatalogMetaForItem, getEffectiveUnitPrice, committedAndNetAvailable } from './state.js';
 import { renderReceive, showDonationTaxReceiptModal } from './views/receive.js';
-import { renderMenu, showMenuPrintSuiteModal, showBulkMenuModal } from './views/menu.js?v=1796132236762';
+import { renderMenu, showMenuPrintSuiteModal, showBulkMenuModal } from './views/menu.js?v=1796178634312';
 import { renderPrep } from './views/prep.js';
 import { renderRecipes, COMMUNITY_KITCHEN_STARTERS } from './views/recipes.js';
 import { renderSafety, showBlankSafetySheetModal, showManualSafetyEntryModal } from './views/safety.js?v=1796147675579';
@@ -6708,4 +6708,293 @@ document.addEventListener('click', (e) => {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   });
+})();
+
+
+// === MENU_PLANNER_V2_HANDLERS ===
+(function wireMenuPlannerV2() {
+  if (window.__menuPlannerV2Wired) return;
+  window.__menuPlannerV2Wired = true;
+
+  function getOrCreateMenuEntry(ds) {
+    state.menuPlan = Array.isArray(state.menuPlan) ? state.menuPlan : [];
+    let mp = state.menuPlan.find(m => m.service_date === ds);
+    if (!mp) {
+      mp = {
+        id: typeof uid === 'function' ? uid('mp') : ('mp_' + ds + '_' + Math.random().toString(36).slice(2, 6)),
+        service_date: ds,
+        recipe_id: '',
+        custom_title: '',
+        menu_type: 'RECIPE',
+        planned_portions: 40,
+        served_portions: null,
+        status: 'PLANNED',
+        circumstance: 'Normal Day',
+        note: 'Daily Salad Bar · Milk / Iced Tea',
+        logged_by: ''
+      };
+      state.menuPlan.push(mp);
+      state.menuPlan.sort((a, b) => String(a.service_date || '').localeCompare(String(b.service_date || '')));
+    }
+    return mp;
+  }
+
+  document.addEventListener('click', (e) => {
+    const root = e.target?.closest?.('#kms-menu-planner-root');
+    if (!root) return;
+
+    // Back from Daily Sheet
+    if (e.target.closest('#btn-menu-sheet-back')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      state.selectedSheetDate = null;
+      if (typeof render === 'function') render();
+      return;
+    }
+
+    // Print Suite Modal
+    if (e.target.closest('#btn-mp-open-print-suite')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (typeof showMenuPrintSuiteModal === 'function') showMenuPrintSuiteModal('monthly', typeof localDateStr === 'function' ? localDateStr() : undefined);
+      return;
+    }
+
+    // Bulk Enter Menus Modal
+    if (e.target.closest('#btn-mp-open-bulk')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (typeof showBulkMenuModal === 'function') showBulkMenuModal();
+      return;
+    }
+
+    // Date Range Tabs
+    const rangeBtn = e.target.closest('[data-mp-range]');
+    if (rangeBtn) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      state.menuRange = rangeBtn.getAttribute('data-mp-range') || 'upcoming';
+      if (typeof saveState === 'function') saveState();
+      if (typeof render === 'function') render();
+      return;
+    }
+
+    // Daily Sheet button
+    const sheetBtn = e.target.closest('[data-mp-sheet]');
+    if (sheetBtn) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      state.selectedSheetDate = sheetBtn.getAttribute('data-mp-sheet');
+      if (typeof render === 'function') render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    // Print Week button
+    const pwBtn = e.target.closest('[data-mp-print-week]');
+    if (pwBtn) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const ds = pwBtn.getAttribute('data-mp-print-week');
+      if (typeof showMenuPrintSuiteModal === 'function') showMenuPrintSuiteModal('weekly', ds);
+      return;
+    }
+
+    // Mark Closed button
+    const closeBtn = e.target.closest('[data-mp-close]');
+    if (closeBtn) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const ds = closeBtn.getAttribute('data-mp-close');
+      const reason = window.prompt('Reason for closing kitchen on ' + ds + ':', 'Closed — Holiday / No Service');
+      if (reason === null) return;
+      const mp = getOrCreateMenuEntry(ds);
+      mp.status = 'CLOSED';
+      mp.recipe_id = '';
+      mp.menu_type = 'CLOSED';
+      mp.custom_title = reason.trim() || 'Closed — No Hot Lunch Service';
+      mp.planned_portions = 0;
+      mp.served_portions = 0;
+      if (typeof logActivity === 'function') { try { logActivity('MENU', 'Marked ' + ds + ' closed: ' + mp.custom_title); } catch (_) {} }
+      if (typeof saveState === 'function') saveState();
+      if (typeof render === 'function') render();
+      if (typeof showToast === 'function') showToast('Marked ' + ds + ' as Closed (0 portions).');
+      return;
+    }
+
+    // Reopen Closed Day button
+    const reopenBtn = e.target.closest('[data-mp-reopen]');
+    if (reopenBtn) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const ds = reopenBtn.getAttribute('data-mp-reopen');
+      const mp = getOrCreateMenuEntry(ds);
+      mp.status = 'PLANNED';
+      mp.menu_type = 'RECIPE';
+      mp.custom_title = '';
+      mp.planned_portions = 40;
+      mp.served_portions = null;
+      if (typeof saveState === 'function') saveState();
+      if (typeof render === 'function') render();
+      if (typeof showToast === 'function') showToast('Reopened ' + ds + ' for service planning.');
+      return;
+    }
+
+    // Clear Day button
+    const clrBtn = e.target.closest('[data-mp-clear]');
+    if (clrBtn) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const ds = clrBtn.getAttribute('data-mp-clear');
+      const mp = (state.menuPlan || []).find(m => m.service_date === ds);
+      if (mp) {
+        mp.recipe_id = '';
+        mp.custom_title = '';
+        mp.menu_type = 'RECIPE';
+        mp.status = 'PLANNED';
+        mp.served_portions = null;
+        mp.note = '';
+        if (typeof saveState === 'function') saveState();
+        if (typeof render === 'function') render();
+        if (typeof showToast === 'function') showToast('Cleared menu assignment for ' + ds + '.');
+      }
+      return;
+    }
+
+    // Edit already-served count
+    const editSrvBtn = e.target.closest('[data-mp-edit-served]');
+    if (editSrvBtn) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      state._menuEditServedDate = editSrvBtn.getAttribute('data-mp-edit-served');
+      if (typeof render === 'function') render();
+      return;
+    }
+
+    // Log Served Attendance button
+    const logSrvBtn = e.target.closest('[data-mp-log-served]');
+    if (logSrvBtn) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const ds = logSrvBtn.getAttribute('data-mp-log-served');
+      const inp = root.querySelector(`[data-mp-served-input="${ds}"]`);
+      const val = parseInt(inp ? inp.value : '', 10);
+      if (isNaN(val) || val < 0) {
+        if (typeof showToast === 'function') showToast('Enter the actual number of meals served first.', 'warn');
+        if (inp) inp.focus();
+        return;
+      }
+      const mp = getOrCreateMenuEntry(ds);
+      const user = typeof getActiveUser === 'function' ? getActiveUser() : null;
+      mp.served_portions = val;
+      mp.status = 'SERVED';
+      mp.logged_by = (user && user.name) || 'Staff';
+      state._menuEditServedDate = '';
+      if (typeof logActivity === 'function') { try { logActivity('SERVICE', 'Logged ' + val + ' served portions on ' + ds); } catch (_) {} }
+      if (typeof saveState === 'function') saveState();
+      if (typeof render === 'function') render();
+      if (typeof showToast === 'function') showToast('Logged ' + val + ' served meals for ' + ds + '!');
+      return;
+    }
+
+    // Quick Fill empty open service days
+    if (e.target.closest('#btn-mp-quick-fill')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const recId = root.querySelector('#mp-qf-recipe')?.value;
+      const daysAhead = parseInt(root.querySelector('#mp-qf-window')?.value || '7', 10);
+      const port = Math.max(10, parseInt(root.querySelector('#mp-qf-portions')?.value || '40', 10) || 40);
+      const rec = (state.recipes || []).find(r => r.id === recId);
+      if (!rec) return;
+      const todayStr = typeof localDateStr === 'function' ? localDateStr() : new Date().toISOString().slice(0, 10);
+      const dates = typeof allMonTueWedFriBetween === 'function' ? allMonTueWedFriBetween(todayStr, addDays(todayStr, daysAhead)) : [];
+      let filled = 0;
+      dates.forEach(ds => {
+        const existing = (state.menuPlan || []).find(m => m.service_date === ds);
+        if (existing && (existing.status === 'CLOSED' || existing.status === 'SERVED' || existing.recipe_id || existing.custom_title)) return;
+        const mp = getOrCreateMenuEntry(ds);
+        mp.recipe_id = rec.id;
+        mp.custom_title = rec.name;
+        mp.menu_type = 'RECIPE';
+        mp.planned_portions = port;
+        mp.status = 'PLANNED';
+        filled++;
+      });
+      if (filled > 0) {
+        if (typeof saveState === 'function') saveState();
+        if (typeof render === 'function') render();
+        if (typeof showToast === 'function') showToast(`Quick-filled ${filled} open empty day(s) with ${rec.name} (${port} portions).`);
+      } else if (typeof showToast === 'function') {
+        showToast('All open service days in that window already have meals assigned.', 'warn');
+      }
+    }
+  }, true);
+
+  document.addEventListener('change', (e) => {
+    const root = e.target?.closest?.('#kms-menu-planner-root');
+    if (!root) return;
+
+    // Recipe / Leftovers dropdown
+    const recSel = e.target.closest('[data-mp-recipe]');
+    if (recSel) {
+      e.stopImmediatePropagation();
+      const ds = recSel.getAttribute('data-mp-recipe');
+      const val = recSel.value;
+      const mp = getOrCreateMenuEntry(ds);
+      if (val === '__LEFTOVERS__') {
+        mp.recipe_id = '';
+        mp.menu_type = 'LEFTOVERS';
+        mp.custom_title = 'Leftovers';
+        if (!mp.planned_portions) mp.planned_portions = 40;
+      } else if (val) {
+        const rec = (state.recipes || []).find(r => r.id === val);
+        mp.recipe_id = val;
+        mp.menu_type = 'RECIPE';
+        mp.custom_title = rec ? rec.name : mp.custom_title;
+        if (!mp.planned_portions) mp.planned_portions = (rec && Number(rec.base_servings)) || 40;
+      } else {
+        mp.recipe_id = '';
+        mp.menu_type = 'RECIPE';
+        mp.custom_title = '';
+      }
+      if (mp.status === 'CLOSED') mp.status = 'PLANNED';
+      if (typeof saveState === 'function') saveState();
+      if (typeof render === 'function') render();
+      return;
+    }
+
+    // Inline Sides / Notes input
+    const noteInp = e.target.closest('[data-mp-note]');
+    if (noteInp) {
+      e.stopImmediatePropagation();
+      const ds = noteInp.getAttribute('data-mp-note');
+      const mp = getOrCreateMenuEntry(ds);
+      mp.note = noteInp.value.trim();
+      if (typeof saveState === 'function') saveState();
+      return;
+    }
+
+    // Planned portions input
+    const planInp = e.target.closest('[data-mp-planned]');
+    if (planInp) {
+      e.stopImmediatePropagation();
+      const ds = planInp.getAttribute('data-mp-planned');
+      const mp = getOrCreateMenuEntry(ds);
+      mp.planned_portions = Math.max(0, parseInt(planInp.value || '0', 10) || 0);
+      if (typeof saveState === 'function') saveState();
+      if (typeof render === 'function') render();
+      return;
+    }
+
+    // Condition / Circumstance dropdown
+    const circSel = e.target.closest('[data-mp-circ]');
+    if (circSel) {
+      e.stopImmediatePropagation();
+      const ds = circSel.getAttribute('data-mp-circ');
+      const mp = getOrCreateMenuEntry(ds);
+      mp.circumstance = circSel.value || 'Normal Day';
+      if (typeof saveState === 'function') saveState();
+      if (typeof render === 'function') render();
+    }
+  }, true);
 })();

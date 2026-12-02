@@ -397,114 +397,396 @@ export function renderDailySheet(main, dateStr) {
 }
 
 export function renderMenu(main) {
+  const today = localDateStr();
+  const canEdit = isStaffOrHigher();
+  const recipes = Array.isArray(state.recipes) ? state.recipes : [];
+  const menuPlan = Array.isArray(state.menuPlan) ? state.menuPlan : [];
+
+  const isClosedDay = (mp, ds) => {
+    const hol = getFederalHoliday(ds);
+    if (mp && mp.status === 'CLOSED') return true;
+    if (mp && !mp.recipe_id && mp.menu_type !== 'LEFTOVERS' && /\bclosed\b/i.test(String(mp.custom_title || ''))) return true;
+    if (!mp && hol) return true;
+    return false;
+  };
+
+  const getEntryForDate = (ds) => menuPlan.find(m => m.service_date === ds) || null;
+
+  const getOpenPlannedPortions = (mp, ds) => {
+    if (isClosedDay(mp, ds)) return 0;
+    if (mp && mp.status === 'SERVED' && Number(mp.served_portions) > 0) return Number(mp.served_portions);
+    if (mp && Number(mp.planned_portions) > 0) return Number(mp.planned_portions);
+    const pred = predictedPortions(ds);
+    return pred > 0 ? pred : 40;
+  };
+
+  // === DAILY KITCHEN PRODUCTION SHEET VIEW ===
   if (state.selectedSheetDate) {
-    renderDailySheet(main, state.selectedSheetDate);
+    const ds = state.selectedSheetDate;
+    const mp = getEntryForDate(ds);
+    const rec = mp && mp.recipe_id ? recipes.find(r => r.id === mp.recipe_id) : null;
+    const portions = getOpenPlannedPortions(mp, ds) || 40;
+    const scale = rec ? (portions / (Number(rec.base_servings) || 40)) : 1;
+    const title = rec ? rec.name : ((mp && mp.custom_title) || 'Unscheduled Service');
+    const sides = (mp && mp.note) || (rec && (rec.prep_notes || rec.notes)) || 'Daily Salad Bar · Milk / Iced Tea';
+    const allergens = (rec && Array.isArray(rec.allergens) && rec.allergens.length) ? rec.allergens : [];
+
+    main.innerHTML = `
+      <div id="kms-menu-planner-root" class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 no-print">
+          <button type="button" id="btn-menu-sheet-back" class="kms-btn-alt px-3.5 py-2 text-xs font-bold">&larr; Back to Menu Planner</button>
+          <div class="flex items-center gap-2">
+            <button type="button" data-mp-print-week="${esc(ds)}" class="kms-btn-alt px-3.5 py-2 text-xs font-bold">Print Weekly Menu</button>
+            <button type="button" onclick="document.body.classList.remove('printing-modal'); window.print();" class="kms-btn-navy px-4 py-2 text-xs font-extrabold">Print Daily Sheet (Letter)</button>
+          </div>
+        </div>
+
+        <div class="kms-card print-flow p-5 space-y-4 border-2 border-[#1b365d]">
+          <div class="sa-print-banner bg-[#1b365d] text-white px-4 py-3 rounded-lg flex flex-wrap items-center justify-between gap-2 border-b-4 border-[#b3122b] print-keep">
+            <div>
+              <div class="text-[10px] font-bold uppercase tracking-widest text-amber-300">The Salvation Army &bull; Butler, PA &bull; Daily Kitchen Production Sheet</div>
+              <h2 class="text-lg font-black">${esc(dLabel(ds))} &mdash; ${esc(title)}</h2>
+            </div>
+            <div class="text-right text-xs">
+              <div class="font-black text-base">${portions} Portions</div>
+              <div class="opacity-85">${esc((mp && mp.circumstance) || 'Normal Day')}</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs print-keep">
+            <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Sides, Bread &amp; Service Notes</div>
+              <div class="font-semibold text-slate-900 mt-1">${esc(sides)}</div>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">FDA Big 9 Allergens &amp; HACCP Limits</div>
+              <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                ${allergens.length ? allergens.map(a => `<span class="px-2 py-0.5 rounded bg-red-100 text-red-900 font-bold text-[11px]">${esc(a)}</span>`).join('') : '<span class="opacity-70">Verify packaged labels on line</span>'}
+              </div>
+              <div class="text-[11px] text-slate-600 mt-1.5">Cook &ge; ${esc((rec && rec.cook_temp) || '165°F')} &bull; Hot Hold &ge; ${esc((rec && rec.hold_temp) || '135°F')} &bull; Cold Hold &le; 41°F</div>
+            </div>
+          </div>
+
+          ${rec && (rec.ingredients || []).length ? `
+            <div class="print-keep">
+              <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#1b365d] mb-1.5">Scaled Ingredients (${portions} Portions)</h3>
+              <table class="w-full text-left border-collapse text-xs border border-slate-200">
+                <thead>
+                  <tr class="bg-slate-100 text-[10px] uppercase text-slate-700">
+                    <th class="py-1.5 px-2.5">Ingredient</th>
+                    <th class="py-1.5 px-2.5">Scaled Amount</th>
+                    <th class="py-1.5 px-2.5">Living Stock On Hand</th>
+                    <th class="py-1.5 px-2.5">Zone</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200">
+                  ${rec.ingredients.map(g => {
+                    const invId = g.inv_id || g.item_id;
+                    const inv = invId ? (state.items || []).find(i => i.id === invId) : null;
+                    const amt = formatKitchenAmt((Number(g.qty) || 0) * scale, g.unit || '');
+                    return `
+                      <tr>
+                        <td class="py-1.5 px-2.5 font-semibold">${esc(g.name || (inv && inv.name) || '')}</td>
+                        <td class="py-1.5 px-2.5 font-bold text-[#1b365d]">${esc(amt)}</td>
+                        <td class="py-1.5 px-2.5">${inv ? `${fmtNum(inv.on_hand)} ${esc(inv.unit || '')}` : '<span class="opacity-50">—</span>'}</td>
+                        <td class="py-1.5 px-2.5 opacity-75">${inv ? esc(inv.location || '') : '—'}</td>
+                      </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>` : ''}
+
+          ${rec && (rec.steps || []).length ? `
+            <div class="print-keep">
+              <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#1b365d] mb-1.5">Preparation &amp; Service Steps</h3>
+              <ol class="list-decimal pl-5 text-xs space-y-1.5 text-slate-800">
+                ${rec.steps.map(s => `<li>${esc(s)}</li>`).join('')}
+              </ol>
+            </div>` : ''}
+
+          <div class="p-3 rounded-lg bg-amber-50/70 border border-amber-200 text-xs flex flex-wrap items-center justify-between gap-2 print-keep">
+            <span><strong>ServSafe Leftover Day-Dot:</strong> Label cooled leftovers to <strong>Use or Discard by ${esc(dLabel(addDays(ds, 6)))}</strong> (7-day max &le; 41°F).</span>
+            <span class="font-bold">Service Hours: 11:30 AM &ndash; 12:30 PM</span>
+          </div>
+        </div>
+      </div>`;
     return;
   }
-  const today = localDateStr();
-  const viewRange = state._menuViewRange || 'standard';
-  const days = [];
-  const startOffset = viewRange === 'past30' ? -30 : -7;
-  const endOffset = viewRange === 'next60' ? 60 : 28;
-  for (let i = startOffset; i <= endOffset; i++) {
-    const ds = addDays(today, i);
-    const dow = new Date(ds + 'T12:00:00').getDay();
-    if ([1, 2, 3, 5].includes(dow)) days.push(ds);
+
+  // === EXECUTIVE KPI CALCULATIONS (ACCURATE PLANNED PORTIONS, EXCLUDING CLOSED DAYS) ===
+  const next45Days = allMonTueWedFriBetween(today, addDays(today, 45));
+  const next30Days = allMonTueWedFriBetween(today, addDays(today, 30));
+
+  const openFutureDays = next45Days.filter(ds => !isClosedDay(getEntryForDate(ds), ds));
+  const nextOpenDate = openFutureDays.find(ds => {
+    const mp = getEntryForDate(ds);
+    return !mp || mp.status !== 'SERVED';
+  }) || openFutureDays[0] || null;
+  const nextOpenMp = nextOpenDate ? getEntryForDate(nextOpenDate) : null;
+  const nextOpenPortions = nextOpenDate ? getOpenPlannedPortions(nextOpenMp, nextOpenDate) : 0;
+  const nextOpenForecast = nextOpenDate ? (predictedPortions(nextOpenDate) || 0) : 0;
+
+  const next4Open = openFutureDays.filter(ds => {
+    const mp = getEntryForDate(ds);
+    return !mp || mp.status !== 'SERVED';
+  }).slice(0, 4);
+  const next4Total = next4Open.reduce((sum, ds) => sum + getOpenPlannedPortions(getEntryForDate(ds), ds), 0);
+
+  const open30 = next30Days.filter(ds => !isClosedDay(getEntryForDate(ds), ds));
+  const closed30Count = next30Days.length - open30.length;
+  const next30Total = open30.reduce((sum, ds) => sum + getOpenPlannedPortions(getEntryForDate(ds), ds), 0);
+
+  const curMonth = today.slice(0, 7);
+  const monthDays = allMonTueWedFriBetween(curMonth + '-01', curMonth + '-31');
+  const monthOpenDays = monthDays.filter(ds => !isClosedDay(getEntryForDate(ds), ds));
+  const monthServedEntries = monthOpenDays.map(ds => getEntryForDate(ds)).filter(mp => mp && mp.status === 'SERVED');
+  const monthServedTotal = monthServedEntries.reduce((sum, mp) => sum + Number(mp.served_portions || 0), 0);
+
+  // === DATE RANGE FILTER (STRICTLY STARTS ON TODAY FOR DEFAULT VIEW) ===
+  const rangeMode = state.menuRange || 'upcoming';
+  let rangeStart = today;
+  let rangeEnd = addDays(today, 28);
+  if (rangeMode === 'past30') {
+    rangeStart = addDays(today, -30);
+    rangeEnd = addDays(today, 28);
+  } else if (rangeMode === 'next60') {
+    rangeStart = today;
+    rangeEnd = addDays(today, 60);
   }
-  const recOpts = state.recipes.map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join('');
-  const isMgr = isMgmtOrHigher();
+  const visibleDates = allMonTueWedFriBetween(rangeStart, rangeEnd);
+
+  // Group visible dates by week Monday
+  const weekGroups = [];
+  const weekMap = new Map();
+  visibleDates.forEach(ds => {
+    const wkMon = getWeekMonday(ds);
+    if (!weekMap.has(wkMon)) {
+      const grp = { monday: wkMon, friday: addDays(wkMon, 4), dates: [] };
+      weekMap.set(wkMon, grp);
+      weekGroups.push(grp);
+    }
+    weekMap.get(wkMon).dates.push(ds);
+  });
+
+  const CIRC_OPTIONS = ['Normal Day', 'Holiday Meal', 'Rain / Snow / Cold', 'Food Pantry Day', 'Community Event'];
+  const editingServedDate = state._menuEditServedDate || '';
+
+  const renderDayCard = (ds) => {
+    const mp = getEntryForDate(ds);
+    const hol = getFederalHoliday(ds);
+    const closed = isClosedDay(mp, ds);
+    const isToday = ds === today;
+    const isPast = ds < today;
+
+    if (closed) {
+      const closeReason = (mp && mp.custom_title) || (hol ? `Closed — ${hol}` : 'Closed — No Hot Lunch Service');
+      return `
+        <div class="menu-day-card rounded-xl border border-slate-200 border-l-4 border-l-slate-400 bg-slate-50/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
+            <span class="font-extrabold text-slate-700">${esc(dLabel(ds))}</span>
+            ${isToday ? '<span class="px-2 py-0.5 rounded-full bg-[#b3122b] text-white text-[10px] font-extrabold uppercase tracking-wider">TODAY</span>' : ''}
+            ${hol ? `<span class="px-2 py-0.5 rounded bg-red-100 text-red-900 text-[10px] font-extrabold uppercase">${esc(hol)}</span>` : ''}
+            <span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-extrabold uppercase">CLOSED</span>
+            <span class="text-slate-600 font-medium truncate">${esc(closeReason)}</span>
+          </div>
+          <div class="flex items-center gap-3 shrink-0">
+            <span class="text-[11px] font-semibold text-slate-500">0 portions &bull; No Service</span>
+            ${canEdit ? `<button type="button" data-mp-reopen="${esc(ds)}" class="kms-btn-alt px-2.5 py-1 text-[11px] font-bold">Reopen Day</button>` : ''}
+          </div>
+        </div>`;
+    }
+
+    const rec = mp && mp.recipe_id ? recipes.find(r => r.id === mp.recipe_id) : null;
+    const isLeftovers = Boolean(mp && (mp.menu_type === 'LEFTOVERS' || (!mp.recipe_id && /leftover/i.test(String(mp.custom_title || '')))));
+    const isServed = Boolean(mp && mp.status === 'SERVED');
+    const isEditingServed = editingServedDate === ds;
+    const plannedVal = getOpenPlannedPortions(mp, ds);
+    const aiPred = predictedPortions(ds) || 0;
+    const circVal = (mp && mp.circumstance) || 'Normal Day';
+    const sidesVal = (mp && mp.note) || '';
+    const hasMeal = Boolean(rec || isLeftovers || (mp && mp.custom_title));
+    const selectVal = rec ? rec.id : (isLeftovers ? '__LEFTOVERS__' : '');
+
+    let borderAccent = 'border-l-[#1b365d]';
+    let statusBadge = '<span class="px-2 py-0.5 rounded bg-blue-50 text-[#1b365d] border border-blue-200 text-[10px] font-extrabold uppercase">PLANNED</span>';
+    if (isServed) {
+      borderAccent = 'border-l-emerald-600';
+      statusBadge = `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 text-[10px] font-extrabold uppercase">SERVED &bull; ${Number(mp.served_portions || 0)}</span>`;
+    } else if (isToday) {
+      borderAccent = 'border-l-[#b3122b]';
+    } else if (isLeftovers) {
+      borderAccent = 'border-l-amber-500';
+      statusBadge = '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-extrabold uppercase">LEFTOVERS</span>';
+    } else if (!hasMeal) {
+      borderAccent = 'border-l-slate-300';
+      statusBadge = '<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold uppercase">UNSCHEDULED</span>';
+    }
+
+    return `
+      <div class="menu-day-card rounded-xl border ${isToday ? 'border-[#b3122b]/50 ring-1 ring-[#b3122b]/20 bg-red-50/15' : 'border-[var(--line)] bg-white'} border-l-4 ${borderAccent} p-3.5 space-y-2.5 shadow-sm">
+        <!-- Row 1: Date, Badges & Quick Links -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-sm font-black text-[#1b365d]">${esc(dLabel(ds))}</span>
+            ${isToday ? '<span class="px-2 py-0.5 rounded-full bg-[#b3122b] text-white text-[10px] font-extrabold uppercase tracking-wider">TODAY</span>' : ''}
+            ${statusBadge}
+            ${circVal === 'Holiday Meal' ? '<span class="px-2 py-0.5 rounded bg-red-100 text-[#b3122b] text-[10px] font-extrabold uppercase">HOLIDAY MEAL</span>' : ''}
+            ${!rec && !isLeftovers && mp && mp.custom_title ? `<span class="text-xs font-semibold text-slate-700">&mdash; ${esc(mp.custom_title)}</span>` : ''}
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 text-[11px] no-print">
+            ${hasMeal ? `<button type="button" data-mp-sheet="${esc(ds)}" class="px-2.5 py-1 rounded-lg bg-[#1b365d]/10 hover:bg-[#1b365d]/20 text-[#1b365d] font-bold">Daily Sheet</button>` : ''}
+            <button type="button" data-mp-print-week="${esc(ds)}" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">Print Week</button>
+            ${canEdit ? `
+              <button type="button" data-mp-close="${esc(ds)}" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-900 font-semibold">Mark Closed</button>
+              ${mp ? `<button type="button" data-mp-clear="${esc(ds)}" class="px-2 py-1 rounded-lg text-red-700 hover:bg-red-50 font-semibold">Clear</button>` : ''}
+            ` : ''}
+          </div>
+        </div>
+
+        <!-- Row 2: Meal Selector + Sides/Notes + Planned & Attendance -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-start">
+          <!-- Meal & Sides (7 cols) -->
+          <div class="lg:col-span-7 space-y-1.5">
+            <select data-mp-recipe="${esc(ds)}" ${!canEdit ? 'disabled' : ''} class="kms-input w-full text-xs font-bold py-1.5">
+              <option value="">Choose recipe or meal...</option>
+              <option value="__LEFTOVERS__" ${selectVal === '__LEFTOVERS__' ? 'selected' : ''}>Leftovers / Kitchen Choice</option>
+              ${recipes.map(r => `<option value="${esc(r.id)}" ${selectVal === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}
+            </select>
+            <input type="text" data-mp-note="${esc(ds)}" value="${esc(sidesVal)}" ${!canEdit ? 'disabled' : ''} placeholder="Sides, bread, dessert &amp; service notes (e.g., Daily Salad Bar · Milk / Iced Tea)" class="kms-input w-full text-[11px] py-1 text-slate-700 bg-slate-50/70" />
+          </div>
+
+          <!-- Portions, Condition & Attendance (5 cols) -->
+          <div class="lg:col-span-5 flex flex-wrap sm:flex-nowrap items-start justify-end gap-2">
+            <div class="w-24 shrink-0">
+              <label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Planned</label>
+              <input type="number" min="0" max="500" step="1" data-mp-planned="${esc(ds)}" value="${plannedVal}" ${!canEdit ? 'disabled' : ''} class="kms-input w-full text-xs font-extrabold text-center py-1.5" />
+              ${aiPred > 0 ? `<div class="text-[10px] text-slate-500 text-center mt-0.5">AI est: ~${aiPred}</div>` : ''}
+            </div>
+
+            <div class="w-36 shrink-0">
+              <label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Condition</label>
+              <select data-mp-circ="${esc(ds)}" ${!canEdit ? 'disabled' : ''} class="kms-input w-full text-[11px] py-1.5">
+                ${CIRC_OPTIONS.map(c => `<option value="${esc(c)}" ${circVal === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+              </select>
+            </div>
+
+            <div class="flex-1 min-w-[140px]">
+              <label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Attendance</label>
+              ${isServed && !isEditingServed ? `
+                <div class="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-extrabold">
+                  <span>Served: ${Number(mp.served_portions || 0)}</span>
+                  ${canEdit ? `<button type="button" data-mp-edit-served="${esc(ds)}" class="text-[10px] underline font-bold text-emerald-800 hover:text-emerald-950 no-print">Edit</button>` : ''}
+                </div>` : `
+                <div class="flex items-center gap-1.5">
+                  <input type="number" min="0" max="500" step="1" data-mp-served-input="${esc(ds)}" value="${mp && mp.served_portions != null ? mp.served_portions : ''}" placeholder="Count" ${!canEdit ? 'disabled' : ''} class="kms-input w-20 text-xs font-bold text-center py-1.5" />
+                  <button type="button" data-mp-log-served="${esc(ds)}" ${!canEdit ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold whitespace-nowrap shadow-sm">${isEditingServed ? 'Save' : 'Served'}</button>
+                </div>`}
+              ${isPast && !isServed ? '<div class="text-[10px] text-amber-700 font-semibold mt-0.5">Attendance not logged yet</div>' : ''}
+            </div>
+          </div>
+        </div>
+      </div>`;
+  };
 
   main.innerHTML = `
-    <div class="space-y-4">
+    <div id="kms-menu-planner-root" class="space-y-4">
+      <!-- Branded Header Banner -->
       <div class="rounded-xl border-2 border-[#1b365d] overflow-hidden shadow-sm">
-        <div class="sa-hero-banner px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+        <div class="sa-hero-banner px-4 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3 shadow-sm">
           <div class="flex items-center gap-3 min-w-0">
             <div class="w-10 h-10 rounded-lg bg-[#b3122b] text-white flex items-center justify-center font-black text-base shadow shrink-0">SA</div>
             <div class="min-w-0">
               <div class="text-[10px] font-bold uppercase tracking-widest text-amber-300">The Salvation Army &bull; Butler, PA &bull; Menu Planning &amp; Service Log</div>
               <h2 class="text-base sm:text-lg font-black tracking-tight leading-tight">Community Meals Menu &amp; Attendance Tracker</h2>
-              <div class="text-xs text-white/85 mt-0.5">Plan Mon/Tue/Wed/Fri hot lunches, log actual served portions, and print Daily, 7-Day Weekly, or Monthly menus.</div>
+              <div class="text-xs text-white/85 mt-0.5">Plan Mon / Tue / Wed / Fri hot lunches (11:30 AM &ndash; 12:30 PM), log actual attendance, and print Letter menus.</div>
             </div>
           </div>
-          
-        </div>
-      </div>
-    
-      <div class="kms-card p-4 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 class="text-base font-bold">Menu Planner (Mon / Tue / Wed / Fri)</h2>
-            <p class="text-xs opacity-75">Bulk-enter past or future menus, assign recipes, and print formatted Daily, Weekly, or Monthly menus.</p>
+          <div class="flex flex-wrap items-center gap-2 shrink-0 no-print">
+            <button type="button" id="btn-mp-open-print-suite" class="px-3.5 py-2 rounded-lg bg-white text-[#1b365d] text-xs font-extrabold shadow hover:bg-slate-100">Print Daily / Weekly / Monthly Menu</button>
+            ${canEdit ? '<button type="button" id="btn-mp-open-bulk" class="px-3.5 py-2 rounded-lg bg-[#b3122b] hover:bg-[#991b1b] text-white text-xs font-extrabold shadow">+ Bulk Enter Menus</button>' : ''}
           </div>
-          <div class="flex flex-wrap items-center gap-1.5 no-print">
-            <button type="button" id="btn-open-menu-print-suite" class="kms-btn-navy px-3 py-1.5 text-xs font-semibold">Print Daily / Weekly / Monthly Menu</button>
-            ${isMgr ? `<button type="button" id="btn-open-bulk-menu" class="kms-btn-primary px-3 py-1.5 text-xs font-semibold">+ Bulk Enter Menus (Past &amp; Future)</button>` : ''}
-          </div>
-        </div>
-        ${(() => {
-          const next1 = serviceDaysBetween(today, addDays(today, 7)).slice(0, 1);
-          const next7 = serviceDaysBetween(today, addDays(today, 14)).slice(0, 4);
-          const next30 = serviceDaysBetween(today, addDays(today, 30));
-          const p1 = next1.reduce((s, d) => s + forecastWeekday(d), 0);
-          const p7 = next7.reduce((s, d) => s + forecastWeekday(d), 0);
-          const p30 = next30.reduce((s, d) => s + forecastWeekday(d), 0);
-          return `
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-              <div class="p-2.5 rounded-lg bg-black/5 border border-[var(--line)]"><strong>Daily (Next Service):</strong> <span class="text-[#b3122b] font-bold">${p1} portions</span></div>
-              <div class="p-2.5 rounded-lg bg-black/5 border border-[var(--line)]"><strong>Weekly (Next 4 Services):</strong> <span class="text-[#b3122b] font-bold">${p7} portions</span></div>
-              <div class="p-2.5 rounded-lg bg-black/5 border border-[var(--line)]"><strong>Monthly (Next 30 Days):</strong> <span class="text-[#b3122b] font-bold">${p30} portions</span></div>
-            </div>
-          `;
-        })()}
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--line)] text-xs no-print">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="font-bold opacity-70">Show Dates:</span>
-            <button type="button" data-menu-range="past30" class="px-2.5 py-1 rounded-lg border font-semibold ${viewRange === 'past30' ? 'bg-[#1b365d] text-white border-[#1b365d]' : 'border-[var(--line)]'}">Past 30 Days + Upcoming</button>
-            <button type="button" data-menu-range="standard" class="px-2.5 py-1 rounded-lg border font-semibold ${viewRange === 'standard' ? 'bg-[#1b365d] text-white border-[#1b365d]' : 'border-[var(--line)]'}">Today &amp; Next 4 Weeks</button>
-            <button type="button" data-menu-range="next60" class="px-2.5 py-1 rounded-lg border font-semibold ${viewRange === 'next60' ? 'bg-[#1b365d] text-white border-[#1b365d]' : 'border-[var(--line)]'}">Next 60 Days</button>
-          </div>
-          ${isMgr ? `
-            <form id="form-bulk-menu" class="flex flex-wrap gap-1.5 items-center">
-              <select name="recipeId" class="kms-input text-xs max-w-[180px]">${recOpts}</select>
-              <select name="days" class="kms-input text-xs"><option value="7">Fill empty 7d</option><option value="30">Fill empty 30d</option></select>
-              <button type="submit" class="kms-btn-alt px-2.5 py-1 text-xs">Quick Fill</button>
-            </form>
-          ` : `
-            ${isStaffOrHigher() ? `<button type="button" id="btn-suggest-menu" class="kms-btn-primary px-3 py-1.5 text-xs">+ Suggest Recipe / Menu Change</button>` : ''}
-          `}
         </div>
       </div>
 
-      <div class="space-y-2">
-        ${days.map(ds => {
-          const hol = getFederalHoliday(ds);
-          const mp = state.menuPlan.find(m => m.service_date === ds) || { service_date: ds, recipe_id: '', planned_portions: forecastWeekday(ds), status: hol ? 'CLOSED' : 'PLANNED' };
+      <!-- Accurate 4-Card Portion & Service Summary -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="kms-card p-3.5 border-t-4 border-t-[#b3122b]">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Next Open Service</div>
+          <div class="text-xl font-black text-[#1b365d] mt-0.5">${nextOpenPortions} <span class="text-xs font-bold text-slate-500">planned</span></div>
+          <div class="text-[11px] text-slate-600 mt-0.5 truncate">${nextOpenDate ? `${esc(dLabel(nextOpenDate))} &bull; AI est: ~${nextOpenForecast}` : 'No upcoming open days'}</div>
+        </div>
+        <div class="kms-card p-3.5 border-t-4 border-t-[#1b365d]">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Next 4 Open Services</div>
+          <div class="text-xl font-black text-[#1b365d] mt-0.5">${next4Total} <span class="text-xs font-bold text-slate-500">portions</span></div>
+          <div class="text-[11px] text-slate-600 mt-0.5">${next4Open.length ? `${esc(dLabel(next4Open[0]))} &ndash; ${esc(dLabel(next4Open[next4Open.length - 1]))}` : '—'}</div>
+        </div>
+        <div class="kms-card p-3.5 border-t-4 border-t-[#1b365d]">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Next 30 Days (Open Only)</div>
+          <div class="text-xl font-black text-[#1b365d] mt-0.5">${next30Total} <span class="text-xs font-bold text-slate-500">portions</span></div>
+          <div class="text-[11px] text-slate-600 mt-0.5">${open30.length} open day${open30.length === 1 ? '' : 's'}${closed30Count > 0 ? ` &bull; ${closed30Count} closed excluded` : ''}</div>
+        </div>
+        <div class="kms-card p-3.5 border-t-4 border-t-emerald-600">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Served This Month (${esc(curMonth)})</div>
+          <div class="text-xl font-black text-emerald-700 mt-0.5">${monthServedTotal} <span class="text-xs font-bold text-slate-500">meals</span></div>
+          <div class="text-[11px] text-slate-600 mt-0.5">${monthServedEntries.length} of ${monthOpenDays.length} open service days logged</div>
+        </div>
+      </div>
+
+      <!-- Toolbar: Date Range Tabs & Clean Quick Fill -->
+      <div class="kms-card p-3.5 space-y-3 no-print">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs font-bold text-slate-600 mr-1">Show Dates:</span>
+            ${[
+              ['upcoming', 'Today & Next 4 Weeks'],
+              ['next60', 'Next 60 Days'],
+              ['past30', 'Past 30 Days + Upcoming']
+            ].map(([k, lbl]) => `
+              <button type="button" data-mp-range="${k}" class="px-3 py-1.5 rounded-lg text-xs font-bold border ${rangeMode === k ? 'bg-[#1b365d] text-white border-[#1b365d]' : 'kms-btn-alt border-[var(--line)]'}">${lbl}</button>
+            `).join('')}
+          </div>
+          <div class="text-[11px] text-slate-500 font-semibold">
+            Showing <strong>${visibleDates.length}</strong> Mon/Tue/Wed/Fri dates &bull; Thursdays reserved for Prep &amp; Pantry
+          </div>
+        </div>
+
+        ${canEdit ? `
+          <div class="pt-2.5 border-t border-[var(--line)] flex flex-wrap items-center gap-2 text-xs">
+            <span class="font-bold text-slate-600">Quick Fill Open Empty Days:</span>
+            <select id="mp-qf-recipe" class="kms-input text-xs py-1.5 min-w-[220px] flex-1 sm:flex-none">
+              ${recipes.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}
+            </select>
+            <select id="mp-qf-window" class="kms-input text-xs py-1.5">
+              <option value="7">Next 7 Days</option>
+              <option value="14">Next 14 Days</option>
+              <option value="30">Next 30 Days</option>
+            </select>
+            <input type="number" id="mp-qf-portions" value="40" min="10" max="500" class="kms-input w-20 text-xs font-bold text-center py-1.5" title="Portions per day" />
+            <button type="button" id="btn-mp-quick-fill" class="kms-btn-navy px-3.5 py-1.5 text-xs font-bold">Quick Fill</button>
+          </div>` : ''}
+      </div>
+
+      <!-- Week-by-Week Service Schedule -->
+      <div class="space-y-4">
+        ${weekGroups.map(wk => {
+          const wkOpen = wk.dates.filter(ds => !isClosedDay(getEntryForDate(ds), ds));
+          const wkPortions = wkOpen.reduce((s, ds) => s + getOpenPlannedPortions(getEntryForDate(ds), ds), 0);
+          const allClosed = wkOpen.length === 0;
           return `
-            <div class="kms-card p-3 flex flex-wrap items-center justify-between gap-2 menu-day-card">
-              <div class="space-y-1 flex-1 min-w-[220px]">
-                <div class="font-bold text-sm">${dLabel(ds)}${ds === localDateStr() ? ' <span class="kms-today-pill ml-1.5 px-2 py-0.5 rounded-full bg-[#b3122b] text-white text-[10px] font-extrabold uppercase tracking-wider align-middle">Today</span>' : ''} ${ds === today ? '<span class="tag tag-OK">TODAY</span>' : ''} ${hol ? `<span class="tag tag-OUT">${esc(hol)}</span>` : ''} ${mp.custom_title && !mp.recipe_id ? `<span class="opacity-80 font-normal text-xs">— ${esc(mp.custom_title)}</span>` : ''}</div>
-                <div class="flex flex-wrap items-center gap-2 text-xs">
-                  <select data-menu-rec="${ds}" ${!isMgr ? 'disabled' : ''} class="kms-input text-xs">
-                    <option value="">Choose recipe...</option>
-                    ${state.recipes.map(r => `<option value="${r.id}" ${mp.recipe_id === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}
-                  </select>
-                  <span>Planned:</span>
-                  <input type="number" min="0" value="${mp.planned_portions || predictedPortions(ds)}" data-menu-plan="${ds}" ${!isMgr ? 'disabled' : ''} class="kms-input w-16 text-xs text-center font-bold" />
-                  ${mp.recipe_id ? `<button type="button" data-open-sheet="${ds}" class="text-[#1b365d] font-bold underline no-print">Daily Sheet</button>` : ''}
-                  <button type="button" data-print-week-of="${ds}" class="text-emerald-700 font-semibold hover:underline no-print">Print Week</button>
-                  ${isMgr && (mp.recipe_id || mp.custom_title) ? `<button type="button" data-clear-menu="${ds}" class="text-red-600 hover:underline font-semibold no-print">Clear</button>` : ''}
+            <div class="space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-[#1b365d]">
+                  Week of ${esc(dLabel(wk.monday))} &ndash; ${esc(dLabel(wk.friday))}
+                </div>
+                <div class="text-[11px] font-bold ${allClosed ? 'text-slate-500' : 'text-slate-600'}">
+                  ${allClosed ? 'Holiday Break &bull; All Closed (0 portions)' : `${wkOpen.length} open service day${wkOpen.length === 1 ? '' : 's'} &bull; ${wkPortions} total portions`}
                 </div>
               </div>
-              <div class="no-print">
-                ${mp.status === 'SERVED'
-                  ? `<span class="tag tag-OK">Served ${mp.served_portions}</span>`
-                  : isStaffOrHigher() ? `<div class="flex items-center gap-1.5"><input id="sv-note-${ds}" placeholder="Weather/event note" class="kms-input text-xs w-32" /><input id="sv-qty-${ds}" type="number" min="0" placeholder="Served" class="kms-input text-xs w-20" /><button type="button" data-mark-served="${ds}" class="kms-btn-ok px-3 py-1.5 text-xs">Served</button></div>`
-                  : `<span class="tag tag-LOW">${esc(mp.status || 'PLANNED')}</span>`}
+              <div class="space-y-2">
+                ${wk.dates.map(renderDayCard).join('')}
               </div>
-            </div>
-          `;
+            </div>`;
         }).join('')}
       </div>
-    </div>
-  `;
+    </div>`;
 }
