@@ -620,6 +620,288 @@
     #exec-report-root select { min-width: 112px; }
 
   </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style id="kms-design-system">
+    @media screen {
+      :root {
+        --sa-red: #b3122b;
+        --sa-red-hover: #920e22;
+        --sa-navy: #1b365d;
+        --sa-navy-deep: #0f2342;
+        --bg: #f4f6f9;
+        --card: #ffffff;
+        --ink: #0f172a;
+        --muted: #475569;
+        --line: #e2e8f0;
+        --line-strong: #cbd5e1;
+      }
+      html[data-theme="dark"] {
+        --bg: #0b1120;
+        --card: #131e32;
+        --ink: #f1f5f9;
+        --muted: #94a3b8;
+        --line: #23324d;
+        --line-strong: #33486b;
+      }
+
+      body {
+        font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background-color: var(--bg);
+        color: var(--ink);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+      }
+
+      /* Tabular numerals for counts, temps, prices, and clock */
+      table td, .font-mono, #kms-live-clock-pill, input[type="number"] {
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Sleek Top Header */
+      header {
+        background: linear-gradient(100deg, #0f2342 0%, #1b365d 60%, #142a4a 100%) !important;
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.14);
+      }
+      header nav {
+        background-color: rgba(255, 255, 255, 0.96) !important;
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border-top: 2px solid var(--sa-red) !important;
+        border-bottom: 1px solid var(--line) !important;
+      }
+      html[data-theme="dark"] header nav {
+        background-color: rgba(19, 30, 50, 0.96) !important;
+        border-bottom-color: var(--line) !important;
+      }
+
+      /* Refined Navigation Tabs */
+      #nav-groups {
+        padding-top: 0.45rem !important;
+        padding-bottom: 0.45rem !important;
+        gap: 0.35rem !important;
+      }
+      #nav-groups button {
+        font-size: 0.8rem !important;
+        font-weight: 700 !important;
+        padding: 0.42rem 0.85rem !important;
+        border-radius: 0.55rem !important;
+        letter-spacing: -0.01em;
+        transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1) !important;
+      }
+      #nav-groups button.bg-\[\#b3122b\],
+      #nav-groups button.active,
+      #nav-groups button[aria-current="page"] {
+        background: linear-gradient(135deg, #c21631 0%, #9f1026 100%) !important;
+        color: #ffffff !important;
+        box-shadow: 0 2px 6px rgba(179, 18, 43, 0.32);
+      }
+
+      #nav-subtabs {
+        background-color: #f8fafc !important;
+        border-top: 1px solid var(--line) !important;
+        padding-top: 0.35rem !important;
+        padding-bottom: 0.35rem !important;
+        gap: 0.3rem !important;
+      }
+      html[data-theme="dark"] #nav-subtabs {
+        background-color: #0e1729 !important;
+      }
+      #nav-subtabs button {
+        font-size: 0.74rem !important;
+        font-weight: 600 !important;
+        padding: 0.32rem 0.75rem !important;
+        border-radius: 0.45rem !important;
+        transition: all 0.15s ease !important;
+      }
+      #nav-subtabs button.bg-white,
+      #nav-subtabs button.active {
+        background-color: #1b365d !important;
+        color: #ffffff !important;
+        box-shadow: 0 1px 4px rgba(27, 54, 93, 0.25);
+      }
+
+      /* Smooth View Entry Animation */
+      @keyframes kmsFadeUp {
+        from { opacity: 0; transform: translateY(4px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      #app-main > div {
+        animation: kmsFadeUp 0.18s ease-out;
+      }
+
+      /* Modern Elevated Cards */
+      .kms-card {
+        background-color: var(--card) !important;
+        color: var(--ink);
+        border: 1px solid var(--line) !important;
+        border-radius: 0.875rem !important;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03) !important;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      }
+      html[data-theme="dark"] .kms-card {
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.32) !important;
+      }
+
+      /* Crisp Hero Banner (Buttons keep their own exact colors) */
+      .sa-hero-banner {
+        background: linear-gradient(125deg, #1b365d 0%, #132847 65%, #0f203a 100%) !important;
+        color: #ffffff !important;
+        border: none !important;
+        border-bottom: 3px solid var(--sa-red) !important;
+        border-radius: 0.75rem;
+      }
+      .sa-hero-banner h1,
+      .sa-hero-banner h2,
+      .sa-hero-banner h3 {
+        color: #ffffff !important;
+        letter-spacing: -0.015em;
+      }
+      .sa-hero-banner .text-amber-300,
+      .sa-hero-banner .sa-sub {
+        color: #fcd34d !important;
+      }
+      .sa-hero-banner .text-white\/85,
+      .sa-hero-banner .text-white\/90,
+      .sa-hero-banner .opacity-85 {
+        color: rgba(255, 255, 255, 0.85) !important;
+      }
+      .sa-hero-banner button.bg-white {
+        background-color: #ffffff !important;
+        color: #1b365d !important;
+      }
+      .sa-hero-banner button.bg-white:hover {
+        background-color: #f1f5f9 !important;
+      }
+
+      /* Clean Interactive Buttons */
+      .kms-btn-primary,
+      .kms-btn-navy,
+      .kms-btn-ok,
+      .kms-btn-alt {
+        border-radius: 0.5rem !important;
+        font-weight: 700 !important;
+        transition: transform 0.1s ease, background-color 0.15s ease, box-shadow 0.15s ease !important;
+      }
+      .kms-btn-primary:active,
+      .kms-btn-navy:active,
+      .kms-btn-ok:active,
+      .kms-btn-alt:active {
+        transform: scale(0.98);
+      }
+      .kms-btn-primary {
+        background: linear-gradient(180deg, #c01530 0%, #a30f26 100%) !important;
+        color: #ffffff !important;
+        border: 1px solid #8f0e22 !important;
+        box-shadow: 0 1px 2px rgba(179, 18, 43, 0.25);
+      }
+      .kms-btn-primary:hover {
+        background: linear-gradient(180deg, #a81028 0%, #8a0c20 100%) !important;
+      }
+      .kms-btn-navy {
+        background: linear-gradient(180deg, #21406e 0%, #173054 100%) !important;
+        color: #ffffff !important;
+        border: 1px solid #122644 !important;
+        box-shadow: 0 1px 2px rgba(27, 54, 93, 0.25);
+      }
+      .kms-btn-navy:hover {
+        background: linear-gradient(180deg, #1b365d 0%, #112440 100%) !important;
+      }
+      .kms-btn-ok {
+        background: linear-gradient(180deg, #16a34a 0%, #15803d 100%) !important;
+        color: #ffffff !important;
+        border: 1px solid #166534 !important;
+      }
+      .kms-btn-alt {
+        background-color: var(--card) !important;
+        color: var(--ink) !important;
+        border: 1px solid var(--line-strong) !important;
+      }
+      .kms-btn-alt:hover {
+        background-color: rgba(27, 54, 93, 0.05) !important;
+        border-color: #94a3b8 !important;
+      }
+      html[data-theme="dark"] .kms-btn-alt:hover {
+        background-color: rgba(255, 255, 255, 0.08) !important;
+      }
+
+      /* Form Inputs */
+      .kms-input,
+      select.kms-input,
+      textarea.kms-input {
+        background-color: var(--card);
+        color: var(--ink);
+        border: 1px solid var(--line-strong);
+        border-radius: 0.5rem;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      }
+      .kms-input:focus {
+        outline: none;
+        border-color: var(--sa-navy);
+        box-shadow: 0 0 0 3px rgba(27, 54, 93, 0.15);
+      }
+      html[data-theme="dark"] .kms-input,
+      html[data-theme="dark"] select,
+      html[data-theme="dark"] textarea {
+        background-color: #0b1324 !important;
+        color: #f1f5f9 !important;
+        border-color: #33486b !important;
+      }
+
+      /* Modern Status Pills */
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.16rem 0.55rem;
+        border-radius: 9999px;
+        font-size: 0.65rem;
+        font-weight: 800;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+      }
+      .tag-OK { background: #dcfce7; color: #166534; }
+      .tag-LOW { background: #fef3c7; color: #92400e; }
+      .tag-OUT { background: #fee2e2; color: #991b1b; }
+      html[data-theme="dark"] .tag-OK { background: rgba(22, 163, 74, 0.22); color: #86efac; }
+      html[data-theme="dark"] .tag-LOW { background: rgba(217, 119, 6, 0.24); color: #fde68a; }
+      html[data-theme="dark"] .tag-OUT { background: rgba(220, 38, 38, 0.26); color: #fca5a5; }
+
+      /* Clean Tables */
+      table thead th {
+        background-color: #1b365d !important;
+        color: #ffffff !important;
+        font-size: 0.68rem !important;
+        font-weight: 700 !important;
+        letter-spacing: 0.05em !important;
+        text-transform: uppercase;
+        padding-top: 0.55rem;
+        padding-bottom: 0.55rem;
+      }
+      table tbody tr {
+        transition: background-color 0.12s ease;
+      }
+      table tbody tr:hover {
+        background-color: rgba(27, 54, 93, 0.035);
+      }
+      html[data-theme="dark"] table tbody tr:hover {
+        background-color: rgba(255, 255, 255, 0.035);
+      }
+
+      /* Dark Mode Tinted Surfaces */
+      html[data-theme="dark"] .bg-red-50, html[data-theme="dark"] .bg-red-50\/50, html[data-theme="dark"] .bg-red-50\/60, html[data-theme="dark"] .bg-red-50\/70 { background-color: rgba(153, 27, 27, 0.22) !important; color: #fecaca !important; }
+      html[data-theme="dark"] .bg-amber-50, html[data-theme="dark"] .bg-amber-50\/30, html[data-theme="dark"] .bg-amber-50\/35, html[data-theme="dark"] .bg-amber-50\/40, html[data-theme="dark"] .bg-amber-50\/50, html[data-theme="dark"] .bg-amber-50\/60, html[data-theme="dark"] .bg-amber-50\/80 { background-color: rgba(146, 64, 14, 0.22) !important; color: #fde68a !important; }
+      html[data-theme="dark"] .bg-emerald-50, html[data-theme="dark"] .bg-emerald-50\/35, html[data-theme="dark"] .bg-emerald-50\/40, html[data-theme="dark"] .bg-emerald-50\/50 { background-color: rgba(22, 101, 52, 0.22) !important; color: #bbf7d0 !important; }
+      html[data-theme="dark"] .bg-blue-50, html[data-theme="dark"] .bg-blue-50\/40, html[data-theme="dark"] .bg-blue-50\/50, html[data-theme="dark"] .bg-blue-50\/60 { background-color: rgba(30, 58, 138, 0.24) !important; color: #bfdbfe !important; }
+
+      /* Subtle Scrollbars */
+      ::-webkit-scrollbar { width: 8px; height: 8px; }
+      ::-webkit-scrollbar-track { background: transparent; }
+      ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 9999px; }
+      ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.55); }
+    }
+  </style>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -721,41 +1003,6 @@
   </div>
 
   <!-- ES Module Entry Point -->
-  <script type="module" src="./js/app.js?v=1796187926706"></script>
+  <script type="module" src="./js/app.js?v=1796208481488"></script>
 </body>
 </html>
-
-
-/* === SLEEK_KMS_POLISH === */
-<style id="kms-sleek-polish-style">
-  :root { --kms-navy: #1b365d; --kms-crimson: #b3122b; }
-  body { letter-spacing: -0.005em; }
-  header { background: linear-gradient(90deg, #152b4c 0%, #1b365d 55%, #122440 100%); border-bottom: 3px solid #b3122b; }
-  #nav-groups button, #nav-subtabs button { font-size: 0.78rem; font-weight: 700; border-radius: 0.5rem; transition: all 0.14s ease; }
-  .kms-card { border-radius: 0.875rem; border: 1px solid var(--line, #cbd5e1); padding: 1rem; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06); }
-  html[data-theme="dark"] .kms-card { background-color: #162236 !important; border-color: #2b3f5e !important; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28); }
-  html[data-theme="dark"] .kms-input, html[data-theme="dark"] select, html[data-theme="dark"] textarea { background-color: #0f172a !important; color: #f1f5f9 !important; border-color: #334155 !important; }
-  .sa-hero-banner { background: linear-gradient(135deg, #1b365d 0%, #10223d 100%) !important; color: #ffffff !important; border: none !important; border-bottom: 3px solid #b3122b !important; border-radius: 0.75rem; }
-  .sa-hero-banner, .sa-hero-banner h1, .sa-hero-banner h2, .sa-hero-banner h3, .sa-hero-banner p, .sa-hero-banner div { color: #ffffff !important; }
-  .sa-hero-banner .text-amber-300, .sa-hero-banner .sa-sub { color: #fcd34d !important; }
-  .kms-btn-primary { background-color: #b3122b !important; color: #ffffff !important; border: 1px solid #8f0e22 !important; border-radius: 0.5rem; font-weight: 700; }
-  .kms-btn-primary:hover { background-color: #930d22 !important; }
-  .kms-btn-navy { background-color: #1b365d !important; color: #ffffff !important; border: 1px solid #112440 !important; border-radius: 0.5rem; font-weight: 700; }
-  .kms-btn-navy:hover { background-color: #132847 !important; }
-  .kms-btn-ok { background-color: #15803d !important; color: #ffffff !important; border: 1px solid #166534 !important; border-radius: 0.5rem; font-weight: 700; }
-  .kms-btn-alt { background-color: rgba(27, 54, 93, 0.06); color: inherit; border: 1px solid var(--line, #cbd5e1); border-radius: 0.5rem; font-weight: 700; }
-  html[data-theme="dark"] .kms-btn-alt { background-color: rgba(255, 255, 255, 0.07); border-color: #385075; color: #f8fafc; }
-  .kms-btn-alt:hover { filter: brightness(1.06); }
-  .tag { display: inline-flex; align-items: center; padding: 0.18rem 0.55rem; border-radius: 9999px; font-size: 0.65rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
-  .tag-OK { background: #dcfce7; color: #166534; }
-  .tag-LOW { background: #fef3c7; color: #92400e; }
-  .tag-OUT { background: #fee2e2; color: #991b1b; }
-  html[data-theme="dark"] .tag-OK { background: rgba(22, 101, 52, 0.35); color: #86efac; }
-  html[data-theme="dark"] .tag-LOW { background: rgba(146, 64, 14, 0.35); color: #fde68a; }
-  html[data-theme="dark"] .tag-OUT { background: rgba(153, 27, 27, 0.38); color: #fca5a5; }
-  table thead th { background-color: #1b365d; color: #ffffff; font-size: 0.7rem; letter-spacing: 0.04em; text-transform: uppercase; }
-  html[data-theme="dark"] .bg-red-50, html[data-theme="dark"] .bg-red-50\/50, html[data-theme="dark"] .bg-red-50\/60, html[data-theme="dark"] .bg-red-50\/70 { background-color: rgba(153, 27, 27, 0.22) !important; color: #fecaca !important; }
-  html[data-theme="dark"] .bg-amber-50, html[data-theme="dark"] .bg-amber-50\/30, html[data-theme="dark"] .bg-amber-50\/35, html[data-theme="dark"] .bg-amber-50\/40, html[data-theme="dark"] .bg-amber-50\/50, html[data-theme="dark"] .bg-amber-50\/60, html[data-theme="dark"] .bg-amber-50\/80 { background-color: rgba(146, 64, 14, 0.22) !important; color: #fde68a !important; }
-  html[data-theme="dark"] .bg-emerald-50, html[data-theme="dark"] .bg-emerald-50\/35, html[data-theme="dark"] .bg-emerald-50\/40, html[data-theme="dark"] .bg-emerald-50\/50 { background-color: rgba(22, 101, 52, 0.22) !important; color: #bbf7d0 !important; }
-  html[data-theme="dark"] .bg-blue-50, html[data-theme="dark"] .bg-blue-50\/40, html[data-theme="dark"] .bg-blue-50\/50, html[data-theme="dark"] .bg-blue-50\/60 { background-color: rgba(30, 58, 138, 0.24) !important; color: #bfdbfe !important; }
-</style>
