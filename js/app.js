@@ -23,7 +23,7 @@ import { renderStock } from './views/stock.js';
 import { renderOrders } from './views/orders.js';
 import { VENDOR_CATALOG, getCatalogMetaForItem, getEffectiveUnitPrice, committedAndNetAvailable } from './state.js';
 import { renderReceive, showDonationTaxReceiptModal } from './views/receive.js';
-import { renderMenu, showMenuPrintSuiteModal, showBulkMenuModal } from './views/menu.js?v=1796178634312';
+import { renderMenu, showMenuPrintSuiteModal, showBulkMenuModal } from './views/menu.js?v=1796179189224';
 import { renderPrep } from './views/prep.js';
 import { renderRecipes, COMMUNITY_KITCHEN_STARTERS } from './views/recipes.js';
 import { renderSafety, showBlankSafetySheetModal, showManualSafetyEntryModal } from './views/safety.js?v=1796147675579';
@@ -6716,6 +6716,35 @@ document.addEventListener('click', (e) => {
   if (window.__menuPlannerV2Wired) return;
   window.__menuPlannerV2Wired = true;
 
+  function computeLearnedPortions(ds, mp) {
+    const mealRef = mp ? (mp.recipe_id || mp.custom_title || '') : '';
+    const circ = mp ? (mp.circumstance || 'Normal Day') : 'Normal Day';
+    const pred = typeof forecastWeekday === 'function' ? forecastWeekday(ds, mealRef, circ) : 40;
+    return Math.max(10, Math.ceil(((Number(pred) || 40) * 1.05) / 5) * 5);
+  }
+
+  function isManualPin(ds) {
+    return Boolean(state._manualPlannedDates && state._manualPlannedDates[ds]);
+  }
+
+  function relearnUpcomingPlanned(includeManual = false) {
+    const todayStr = typeof localDateStr === 'function' ? localDateStr() : new Date().toISOString().slice(0, 10);
+    if (includeManual) state._manualPlannedDates = {};
+    let updated = 0;
+    (state.menuPlan || []).forEach(m => {
+      if (!m || !m.service_date || m.service_date < todayStr) return;
+      if (m.status === 'SERVED' || m.status === 'CLOSED') return;
+      if (!m.recipe_id && m.menu_type !== 'LEFTOVERS' && /\bclosed\b/i.test(String(m.custom_title || ''))) return;
+      if (!includeManual && isManualPin(m.service_date)) return;
+      const learned = computeLearnedPortions(m.service_date, m);
+      if (Number(m.planned_portions) !== learned) {
+        m.planned_portions = learned;
+        updated++;
+      }
+    });
+    return updated;
+  }
+
   function getOrCreateMenuEntry(ds) {
     state.menuPlan = Array.isArray(state.menuPlan) ? state.menuPlan : [];
     let mp = state.menuPlan.find(m => m.service_date === ds);
@@ -6726,7 +6755,7 @@ document.addEventListener('click', (e) => {
         recipe_id: '',
         custom_title: '',
         menu_type: 'RECIPE',
-        planned_portions: 40,
+        planned_portions: computeLearnedPortions(ds, null),
         served_portions: null,
         status: 'PLANNED',
         circumstance: 'Normal Day',
@@ -6743,7 +6772,6 @@ document.addEventListener('click', (e) => {
     const root = e.target?.closest?.('#kms-menu-planner-root');
     if (!root) return;
 
-    // Back from Daily Sheet
     if (e.target.closest('#btn-menu-sheet-back')) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -6752,7 +6780,6 @@ document.addEventListener('click', (e) => {
       return;
     }
 
-    // Print Suite Modal
     if (e.target.closest('#btn-mp-open-print-suite')) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -6760,7 +6787,6 @@ document.addEventListener('click', (e) => {
       return;
     }
 
-    // Bulk Enter Menus Modal
     if (e.target.closest('#btn-mp-open-bulk')) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -6768,7 +6794,21 @@ document.addEventListener('click', (e) => {
       return;
     }
 
-    // Date Range Tabs
+    // One-click Auto-Plan from History
+    if (e.target.closest('#btn-mp-relearn-all')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const count = relearnUpcomingPlanned(true);
+      if (typeof saveState === 'function') saveState();
+      if (typeof render === 'function') render();
+      if (typeof showToast === 'function') {
+        showToast(count > 0
+          ? `Updated ${count} upcoming service day(s) from learned attendance history.`
+          : 'All upcoming Planned portions already match learned attendance history.');
+      }
+      return;
+    }
+
     const rangeBtn = e.target.closest('[data-mp-range]');
     if (rangeBtn) {
       e.preventDefault();
@@ -6779,7 +6819,6 @@ document.addEventListener('click', (e) => {
       return;
     }
 
-    // Daily Sheet button
     const sheetBtn = e.target.closest('[data-mp-sheet]');
     if (sheetBtn) {
       e.preventDefault();
@@ -6790,7 +6829,6 @@ document.addEventListener('click', (e) => {
       return;
     }
 
-    // Print Week button
     const pwBtn = e.target.closest('[data-mp-print-week]');
     if (pwBtn) {
       e.preventDefault();
@@ -6800,7 +6838,6 @@ document.addEventListener('click', (e) => {
       return;
     }
 
-    // Mark Closed button
     const closeBtn = e.target.closest('[data-mp-close]');
     if (closeBtn) {
       e.preventDefault();
@@ -6822,7 +6859,6 @@ document.addEventListener('click', (e) => {
       return;
     }
 
-    // Reopen Closed Day button
     const reopenBtn = e.target.closest('[data-mp-reopen]');
     if (reopenBtn) {
       e.preventDefault();
@@ -6832,15 +6868,15 @@ document.addEventListener('click', (e) => {
       mp.status = 'PLANNED';
       mp.menu_type = 'RECIPE';
       mp.custom_title = '';
-      mp.planned_portions = 40;
       mp.served_portions = null;
+      if (state._manualPlannedDates) delete state._manualPlannedDates[ds];
+      mp.planned_portions = computeLearnedPortions(ds, mp);
       if (typeof saveState === 'function') saveState();
       if (typeof render === 'function') render();
-      if (typeof showToast === 'function') showToast('Reopened ' + ds + ' for service planning.');
+      if (typeof showToast === 'function') showToast('Reopened ' + ds + ' with learned planned portions (' + mp.planned_portions + ').');
       return;
     }
 
-    // Clear Day button
     const clrBtn = e.target.closest('[data-mp-clear]');
     if (clrBtn) {
       e.preventDefault();
@@ -6854,6 +6890,8 @@ document.addEventListener('click', (e) => {
         mp.status = 'PLANNED';
         mp.served_portions = null;
         mp.note = '';
+        if (state._manualPlannedDates) delete state._manualPlannedDates[ds];
+        mp.planned_portions = computeLearnedPortions(ds, mp);
         if (typeof saveState === 'function') saveState();
         if (typeof render === 'function') render();
         if (typeof showToast === 'function') showToast('Cleared menu assignment for ' + ds + '.');
@@ -6861,7 +6899,6 @@ document.addEventListener('click', (e) => {
       return;
     }
 
-    // Edit already-served count
     const editSrvBtn = e.target.closest('[data-mp-edit-served]');
     if (editSrvBtn) {
       e.preventDefault();
@@ -6871,7 +6908,7 @@ document.addEventListener('click', (e) => {
       return;
     }
 
-    // Log Served Attendance button
+    // Log Served Attendance -> automatically re-learns upcoming open Planned portions
     const logSrvBtn = e.target.closest('[data-mp-log-served]');
     if (logSrvBtn) {
       e.preventDefault();
@@ -6890,20 +6927,24 @@ document.addEventListener('click', (e) => {
       mp.status = 'SERVED';
       mp.logged_by = (user && user.name) || 'Staff';
       state._menuEditServedDate = '';
+      const recalcCount = relearnUpcomingPlanned(false);
       if (typeof logActivity === 'function') { try { logActivity('SERVICE', 'Logged ' + val + ' served portions on ' + ds); } catch (_) {} }
       if (typeof saveState === 'function') saveState();
       if (typeof render === 'function') render();
-      if (typeof showToast === 'function') showToast('Logged ' + val + ' served meals for ' + ds + '!');
+      if (typeof showToast === 'function') {
+        showToast('Logged ' + val + ' served meals for ' + ds + (recalcCount > 0 ? ` · Recalculated ${recalcCount} upcoming day(s)` : '') + '!');
+      }
       return;
     }
 
-    // Quick Fill empty open service days
+    // Quick Fill open empty days (uses learned portions per day unless custom number entered)
     if (e.target.closest('#btn-mp-quick-fill')) {
       e.preventDefault();
       e.stopImmediatePropagation();
       const recId = root.querySelector('#mp-qf-recipe')?.value;
       const daysAhead = parseInt(root.querySelector('#mp-qf-window')?.value || '7', 10);
-      const port = Math.max(10, parseInt(root.querySelector('#mp-qf-portions')?.value || '40', 10) || 40);
+      const rawPort = (root.querySelector('#mp-qf-portions')?.value || '').trim();
+      const customPort = rawPort ? Math.max(10, parseInt(rawPort, 10) || 0) : 0;
       const rec = (state.recipes || []).find(r => r.id === recId);
       if (!rec) return;
       const todayStr = typeof localDateStr === 'function' ? localDateStr() : new Date().toISOString().slice(0, 10);
@@ -6916,14 +6957,16 @@ document.addEventListener('click', (e) => {
         mp.recipe_id = rec.id;
         mp.custom_title = rec.name;
         mp.menu_type = 'RECIPE';
-        mp.planned_portions = port;
         mp.status = 'PLANNED';
+        mp.planned_portions = customPort > 0 ? customPort : computeLearnedPortions(ds, mp);
         filled++;
       });
       if (filled > 0) {
         if (typeof saveState === 'function') saveState();
         if (typeof render === 'function') render();
-        if (typeof showToast === 'function') showToast(`Quick-filled ${filled} open empty day(s) with ${rec.name} (${port} portions).`);
+        if (typeof showToast === 'function') {
+          showToast(`Quick-filled ${filled} open empty day(s) with ${rec.name} (${customPort > 0 ? customPort + ' portions' : 'auto-learned portions'}).`);
+        }
       } else if (typeof showToast === 'function') {
         showToast('All open service days in that window already have meals assigned.', 'warn');
       }
@@ -6934,7 +6977,7 @@ document.addEventListener('click', (e) => {
     const root = e.target?.closest?.('#kms-menu-planner-root');
     if (!root) return;
 
-    // Recipe / Leftovers dropdown
+    // Recipe / Leftovers dropdown -> updates Planned from learned meal+weekday model unless pinned
     const recSel = e.target.closest('[data-mp-recipe]');
     if (recSel) {
       e.stopImmediatePropagation();
@@ -6945,25 +6988,25 @@ document.addEventListener('click', (e) => {
         mp.recipe_id = '';
         mp.menu_type = 'LEFTOVERS';
         mp.custom_title = 'Leftovers';
-        if (!mp.planned_portions) mp.planned_portions = 40;
       } else if (val) {
         const rec = (state.recipes || []).find(r => r.id === val);
         mp.recipe_id = val;
         mp.menu_type = 'RECIPE';
         mp.custom_title = rec ? rec.name : mp.custom_title;
-        if (!mp.planned_portions) mp.planned_portions = (rec && Number(rec.base_servings)) || 40;
       } else {
         mp.recipe_id = '';
         mp.menu_type = 'RECIPE';
         mp.custom_title = '';
       }
       if (mp.status === 'CLOSED') mp.status = 'PLANNED';
+      if (!isManualPin(ds)) {
+        mp.planned_portions = computeLearnedPortions(ds, mp);
+      }
       if (typeof saveState === 'function') saveState();
       if (typeof render === 'function') render();
       return;
     }
 
-    // Inline Sides / Notes input
     const noteInp = e.target.closest('[data-mp-note]');
     if (noteInp) {
       e.stopImmediatePropagation();
@@ -6974,25 +7017,30 @@ document.addEventListener('click', (e) => {
       return;
     }
 
-    // Planned portions input
+    // Manual Planned override -> saves exact count & pins date from auto-overwrite
     const planInp = e.target.closest('[data-mp-planned]');
     if (planInp) {
       e.stopImmediatePropagation();
       const ds = planInp.getAttribute('data-mp-planned');
       const mp = getOrCreateMenuEntry(ds);
       mp.planned_portions = Math.max(0, parseInt(planInp.value || '0', 10) || 0);
+      state._manualPlannedDates = state._manualPlannedDates || {};
+      state._manualPlannedDates[ds] = true;
       if (typeof saveState === 'function') saveState();
       if (typeof render === 'function') render();
       return;
     }
 
-    // Condition / Circumstance dropdown
+    // Condition dropdown -> recalculates learned Planned count for new condition unless pinned
     const circSel = e.target.closest('[data-mp-circ]');
     if (circSel) {
       e.stopImmediatePropagation();
       const ds = circSel.getAttribute('data-mp-circ');
       const mp = getOrCreateMenuEntry(ds);
       mp.circumstance = circSel.value || 'Normal Day';
+      if (!isManualPin(ds)) {
+        mp.planned_portions = computeLearnedPortions(ds, mp);
+      }
       if (typeof saveState === 'function') saveState();
       if (typeof render === 'function') render();
     }

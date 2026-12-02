@@ -412,12 +412,18 @@ export function renderMenu(main) {
 
   const getEntryForDate = (ds) => menuPlan.find(m => m.service_date === ds) || null;
 
+  const getLearnedPlanned = (mp, ds) => {
+    const mealRef = mp ? (mp.recipe_id || mp.custom_title || '') : '';
+    const circ = mp ? (mp.circumstance || 'Normal Day') : 'Normal Day';
+    const pred = forecastWeekday(ds, mealRef, circ) || predictedPortions(ds) || 40;
+    return Math.max(10, Math.ceil((pred * 1.05) / 5) * 5);
+  };
+
   const getOpenPlannedPortions = (mp, ds) => {
     if (isClosedDay(mp, ds)) return 0;
     if (mp && mp.status === 'SERVED' && Number(mp.served_portions) > 0) return Number(mp.served_portions);
     if (mp && Number(mp.planned_portions) > 0) return Number(mp.planned_portions);
-    const pred = predictedPortions(ds);
-    return pred > 0 ? pred : 40;
+    return getLearnedPlanned(mp, ds);
   };
 
   // === DAILY KITCHEN PRODUCTION SHEET VIEW ===
@@ -660,7 +666,6 @@ export function renderMenu(main) {
             <div class="w-24 shrink-0">
               <label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Planned</label>
               <input type="number" min="0" max="500" step="1" data-mp-planned="${esc(ds)}" value="${plannedVal}" ${!canEdit ? 'disabled' : ''} class="kms-input w-full text-xs font-extrabold text-center py-1.5" />
-              ${aiPred > 0 ? `<div class="text-[10px] text-slate-500 text-center mt-0.5">AI est: ~${aiPred}</div>` : ''}
             </div>
 
             <div class="w-36 shrink-0">
@@ -713,7 +718,7 @@ export function renderMenu(main) {
         <div class="kms-card p-3.5 border-t-4 border-t-[#b3122b]">
           <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Next Open Service</div>
           <div class="text-xl font-black text-[#1b365d] mt-0.5">${nextOpenPortions} <span class="text-xs font-bold text-slate-500">planned</span></div>
-          <div class="text-[11px] text-slate-600 mt-0.5 truncate">${nextOpenDate ? `${esc(dLabel(nextOpenDate))} &bull; AI est: ~${nextOpenForecast}` : 'No upcoming open days'}</div>
+          <div class="text-[11px] text-slate-600 mt-0.5 truncate">${nextOpenDate ? `${esc(dLabel(nextOpenDate))} &bull; Learned from service history` : 'No upcoming open days'}</div>
         </div>
         <div class="kms-card p-3.5 border-t-4 border-t-[#1b365d]">
           <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Next 4 Open Services</div>
@@ -745,6 +750,7 @@ export function renderMenu(main) {
               <button type="button" data-mp-range="${k}" class="px-3 py-1.5 rounded-lg text-xs font-bold border ${rangeMode === k ? 'bg-[#1b365d] text-white border-[#1b365d]' : 'kms-btn-alt border-[var(--line)]'}">${lbl}</button>
             `).join('')}
           </div>
+          ${canEdit ? '<button type="button" id="btn-mp-relearn-all" class="kms-btn-alt px-3 py-1.5 rounded-lg text-xs font-bold border border-[#1b365d]/30 text-[#1b365d]" title="Recalculate upcoming Planned portions from past served counts">Auto-Plan from History</button>' : ''}
           <div class="text-[11px] text-slate-500 font-semibold">
             Showing <strong>${visibleDates.length}</strong> Mon/Tue/Wed/Fri dates &bull; Thursdays reserved for Prep &amp; Pantry
           </div>
@@ -761,7 +767,7 @@ export function renderMenu(main) {
               <option value="14">Next 14 Days</option>
               <option value="30">Next 30 Days</option>
             </select>
-            <input type="number" id="mp-qf-portions" value="40" min="10" max="500" class="kms-input w-20 text-xs font-bold text-center py-1.5" title="Portions per day" />
+            <input type="number" id="mp-qf-portions" value="" placeholder="Auto" min="10" max="500" class="kms-input w-20 text-xs font-bold text-center py-1.5" title="Leave blank to auto-learn per day & meal" />
             <button type="button" id="btn-mp-quick-fill" class="kms-btn-navy px-3.5 py-1.5 text-xs font-bold">Quick Fill</button>
           </div>` : ''}
       </div>
