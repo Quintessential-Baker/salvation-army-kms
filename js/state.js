@@ -974,12 +974,36 @@ export async function syncToSupabase() {
         updated_at: new Date().toISOString()
       })), { onConflict: 'id' }),
       sbClient.from('kms_settings').upsert([{ key: 'purchase_orders_v2', value: state.purchaseOrders }], { onConflict: 'key' }),
-      sbClient.from('kms_transactions').upsert(state.transactions.slice(0, 300).map(t => ({
-        id: t.id, tx_date: t.tx_date, tx_type: t.tx_type, item_id: t.item_id || '', item_name: t.item_name,
-        unit: t.unit, qty: t.qty, source: t.source || '', exp_date: t.exp_date || '', cleared: !!t.cleared,
-        reason: t.reason || '', cost: t.cost || 0, po_number: t.po_number || '', staff_name: t.staff_name || '',
-        note: t.note || ''
-      })), { onConflict: 'id' }),
+      sbClient.from('kms_transactions').upsert((() => {
+        const seen = new Set();
+        const rows = [];
+        for (const t of (state.transactions || []).slice(0, 300)) {
+          if (!t || !t.id || seen.has(t.id)) continue;
+          seen.add(t.id);
+          const rawType = String(t.tx_type || 'USE');
+          const safeType = rawType;
+          rows.push({
+            id: String(t.id),
+            tx_date: String(t.tx_date || localDateStr()).slice(0, 10),
+            tx_type: safeType,
+            item_id: t.item_id ? String(t.item_id) : '',
+            item_name: String(t.item_name || 'Item'),
+            unit: String(t.unit || ''),
+            qty: Number.isFinite(Number(t.qty)) ? Number(t.qty) : 0,
+            source: String(t.source || ''),
+            exp_date: t.exp_date ? String(t.exp_date).slice(0, 10) : '',
+            cleared: !!t.cleared,
+            reason: String(t.reason || ''),
+            cost: Number.isFinite(Number(t.cost)) ? Number(t.cost) : 0,
+            po_number: String(t.po_number || ''),
+            staff_name: String(t.staff_name || ''),
+            note: String(t.note || '')
+          });
+        }
+        return rows;
+      })(), { onConflict: 'id' }).then(res => {
+        if (res && res.error) console.warn('[KMS] kms_transactions upsert error:', res.error.code, res.error.message, res.error.details || '');
+      }),
       sbClient.from('kms_storage_tags').upsert(state.storageTags.map(t => ({
         id: t.id, item_name: t.item_name, tag_category: t.tag_category || 'LEFTOVER', zone: t.zone,
         qty_label: t.qty_label || '', prep_date: t.prep_date, prep_time: t.prep_time || '',
