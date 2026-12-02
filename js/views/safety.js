@@ -3,7 +3,7 @@
 import {
   TEMP_CHECKS, CLEANING_TASKS, localDateStr, addDays, dLabel,
   getWeekMonday, allMonTueWedFriBetween, esc, openModal
-} from '../utils.js?v=1796147675579';
+} from '../utils.js';
 import { state, getActiveUser } from '../state.js';
 
 function evalTemp(chk, val) {

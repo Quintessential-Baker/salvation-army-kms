@@ -1,5 +1,5 @@
 // js/temp_logs_2026_import.js — 2026 Kitchen Cooler & Kitchen Freezer Temperature Logs (°F)
-import { TEMP_CHECKS } from './utils.js?v=1796147675579';
+import { TEMP_CHECKS } from './utils.js';
 
 export const TEMP_LOGS_2026 = [
   {

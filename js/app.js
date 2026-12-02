@@ -1,7 +1,5 @@
-import { merge2026TempLogs } from './temp_logs_2026_import.js?v=1796147675579';
-import { mergeDecemberMenuAndRecipes } from './december_menu_import.js?v=1796134491224';
-import {localDateStr, closeModal, LOCATIONS, TEMP_CHECKS, CLEANING_TASKS, STOCK_UNITS, normStockUnit, cleanItemName, addDays, dLabel, parseFlexibleDate, nowStamp, uid, esc, normUnit, formatKitchenFraction, formatKitchenAmt, isAnnouncementActiveToday, showToast, openModal, askConfirm } from './utils.js?v=1796147675579';
-// js/app.js?v=1796053455283'./utils.js?v=1796147675579';
+import {localDateStr, closeModal, LOCATIONS, TEMP_CHECKS, CLEANING_TASKS, STOCK_UNITS, normStockUnit, cleanItemName, addDays, dLabel, parseFlexibleDate, nowStamp, uid, esc, normUnit, formatKitchenFraction, formatKitchenAmt, isAnnouncementActiveToday, showToast, openModal, askConfirm } from './utils.js';
+// js/app.js?v=1796053455283'./utils.js';
 
 import {STORAGE_KEY, SUPABASE_URL, SUPABASE_ANON_KEY, WEAK_PINS,
   state, undoSnapshot, sbClient, syncStatus, sessionPin,
@@ -17,13 +15,13 @@ import {STORAGE_KEY, SUPABASE_URL, SUPABASE_ANON_KEY, WEAK_PINS,
   updateSyncUI, edgeFetch, rpcLogin, rpcSetPin, pinErrorText,
   randomTempPin, stripLocalPins, requireRelogin,
   syncToSupabase, forceLiveStatus, initSupabase
-, computeAccurateOrderSuggestions, getAlertConfig, buildWeeklyExecutiveDigest, evaluateSmartAlertTriggers, resetTo1113Inventory, loadDecember2026Menu, getAutoHolidayAndOrderAnnouncements } from './state.js?v=1796144574519';
+, computeAccurateOrderSuggestions, getAlertConfig, buildWeeklyExecutiveDigest, evaluateSmartAlertTriggers, resetTo1113Inventory, loadDecember2026Menu, getAutoHolidayAndOrderAnnouncements } from './state.js';
 window.getAlertConfig = window.getAlertConfig || function() { return Object.assign({ recipients: [], lowStock: false, dailySummary: false, fridayAudit: false, monthlyOrder: false, lastSent: '' }, (state && state.alertConfig) || {}); };
 
 import { renderDashboard } from './views/dashboard.js';
 import { renderStock } from './views/stock.js';
 import { renderOrders } from './views/orders.js';
-import { VENDOR_CATALOG, getCatalogMetaForItem, getEffectiveUnitPrice, committedAndNetAvailable } from './state.js?v=1796144574519';
+import { VENDOR_CATALOG, getCatalogMetaForItem, getEffectiveUnitPrice, committedAndNetAvailable } from './state.js';
 import { renderReceive, showDonationTaxReceiptModal } from './views/receive.js';
 import { renderMenu, showMenuPrintSuiteModal, showBulkMenuModal } from './views/menu.js?v=1796132236762';
 import { renderPrep } from './views/prep.js';
@@ -6518,23 +6516,6 @@ document.addEventListener('click', (e) => {
     openBlindReconcileModal();
   }, true);
 })();
-// === AUTO_MERGE_DECEMBER_2026 ===
-(function syncDecember2026AfterCloud() {
-  const runSync = () => {
-    try {
-      const client = typeof sbClient !== 'undefined' ? sbClient : null;
-      if (typeof state !== 'undefined' && mergeDecemberMenuAndRecipes(state, client)) {
-        if (typeof saveState === 'function') saveState();
-        if (typeof render === 'function') render();
-        if (typeof showToast === 'function') showToast('Updated December 2026 Menu & 40-Portion Recipes synced!');
-      }
-    } catch (err) {
-      console.warn('December menu sync skipped:', err);
-    }
-  };
-  [1000, 3000, 6000].forEach(ms => setTimeout(runSync, ms));
-})();
-
 // === EXEC_REPORT_CONTROLS_FIX ===
 (function wireExecutiveReportControls() {
   if (window.__execReportControlsWired) return;
@@ -6696,23 +6677,10 @@ document.addEventListener('click', (e) => {
   }, 60000);
 })();
 
-// === TEMP_LOGS_2026_IMPORT_AND_UI ===
-(function wire2026TempLogs() {
-  if (window.__tempLogs2026Wired) return;
-  window.__tempLogs2026Wired = true;
-
-  const runMerge = () => {
-    try {
-      if (typeof state !== 'undefined' && merge2026TempLogs(state)) {
-        if (typeof saveState === 'function') saveState();
-        if (typeof render === 'function') render();
-        if (typeof showToast === 'function') showToast('Imported 33 Kitchen Cooler & Freezer temperature logs (2026, °F)!');
-      }
-    } catch (err) {
-      console.warn('2026 temp log import skipped:', err);
-    }
-  };
-  [1000, 3000, 6000].forEach(ms => setTimeout(runMerge, ms));
+// === SAFETY_DATE_PICKER_AND_HISTORY_UI ===
+(function wireSafetyHistoryUI() {
+  if (window.__safetyHistoryUIWired) return;
+  window.__safetyHistoryUIWired = true;
 
   document.addEventListener('change', (e) => {
     if (e.target && e.target.id === 'safety-date-picker') {
