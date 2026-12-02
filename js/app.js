@@ -1,3 +1,4 @@
+import { renderEodCloseout } from './views/eod_closeout.js?v=1796185843228';
 import { showServiceCloseoutModal } from './service_closeout.js?v=1796183671151';
 import {localDateStr, closeModal, LOCATIONS, TEMP_CHECKS, CLEANING_TASKS, STOCK_UNITS, normStockUnit, cleanItemName, addDays, dLabel, parseFlexibleDate, nowStamp, uid, esc, normUnit, formatKitchenFraction, formatKitchenAmt, isAnnouncementActiveToday, showToast, openModal, askConfirm, SHELF_PRESETS, normalizeInventoryItem, serviceDaysBetween, allMonTueWedFriBetween } from './utils.js';
 // js/app.js?v=1796053455283'./utils.js';
@@ -220,7 +221,7 @@ const NAV_GROUPS = [
     { id: 'checklists', label: 'Checklists' },
     { id: 'forecasting', label: 'Served & Forecast' }
   ]},
-  { id: 'admin', label: 'Admin & Reports', tabs: [
+  { id: 'eod', tab: 'eod', label: 'EOD Closeout' }, { id: 'admin', label: 'Admin & Reports', tabs: [
     { id: 'report', label: 'Monthly Report' },
     { id: 'users', label: 'Users & Activity' },
     { id: 'help', label: 'Help & Training' }
@@ -367,7 +368,8 @@ export function render() {
     case 'safety': renderSafety(main); break;
     case 'storage': renderStorage(main); break;
     case 'checklists': renderChecklists(main); break;
-    case 'forecasting': renderForecasting(main); break;
+    case 'forecasting': renderForecasting(main);
+    case 'eod': renderEodCloseout(main); break; break;
     case 'records': renderRecords(main); break;
     case 'report': renderReport(main); break;
     case 'users': renderUsers(main); break;
@@ -7392,4 +7394,64 @@ document.addEventListener('click', (e) => {
       `);
     }
   }, true);
+})();
+
+
+// === TOP_NAV_EOD_BEFORE_ADMIN ===
+(function ensureTopLevelEodNavButton() {
+  if (window.__topNavEodHooked) return;
+  window.__topNavEodHooked = true;
+
+  function placeEodTabBeforeAdmin() {
+    const groupsEl = document.getElementById('nav-groups');
+    if (!groupsEl) return;
+    if (groupsEl.querySelector('[data-eod-top-nav="1"]')) {
+      const existing = groupsEl.querySelector('[data-eod-top-nav="1"]');
+      const active = state && state.activeTab === 'eod';
+      existing.classList.toggle('bg-[#b3122b]', active);
+      existing.classList.toggle('text-white', active);
+      existing.setAttribute('aria-current', active ? 'page' : 'false');
+      return;
+    }
+    const adminBtn = Array.from(groupsEl.querySelectorAll('button, a')).find(el =>
+      /admin/i.test(String(el.textContent || ''))
+    );
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.setAttribute('data-eod-top-nav', '1');
+    btn.textContent = 'EOD Closeout';
+    const isAct = typeof state !== 'undefined' && state && state.activeTab === 'eod';
+    btn.className = adminBtn
+      ? adminBtn.className.replace(/bg-[#b3122b]/g, '').replace(/text-white/g, '').trim() + (isAct ? ' bg-[#b3122b] text-white' : '')
+      : 'px-3 py-1.5 rounded-lg text-xs font-bold text-white hover:bg-white/15';
+    btn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      if (typeof state !== 'undefined' && state) {
+        state.activeTab = 'eod';
+        if (typeof render === 'function') render();
+        setTimeout(placeEodTabBeforeAdmin, 0);
+      }
+    }, true);
+
+    if (adminBtn && adminBtn.parentElement === groupsEl) {
+      groupsEl.insertBefore(btn, adminBtn);
+    } else {
+      groupsEl.appendChild(btn);
+    }
+  }
+
+  const origRender = typeof window.render === 'function' ? window.render : null;
+  if (origRender) {
+    window.render = function wrappedRender(...args) {
+      const out = origRender.apply(this, args);
+      placeEodTabBeforeAdmin();
+      return out;
+    };
+  }
+
+  const mo = new MutationObserver(() => placeEodTabBeforeAdmin());
+  const bootTarget = document.getElementById('nav-groups') || document.body;
+  if (bootTarget) mo.observe(bootTarget, { childList: true, subtree: true });
+  setTimeout(placeEodTabBeforeAdmin, 100);
 })();
