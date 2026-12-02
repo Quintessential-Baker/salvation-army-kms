@@ -511,8 +511,15 @@ export function getActiveUser() {
 }
 
 export function getAllowedTabs(user) {
-  const r = normalizeRole((user || getActiveUser()).role);
-  return ROLE_TABS[r] || ROLE_TABS.VOLUNTEER;
+  const u = user || getActiveUser() || { role: 'VOLUNTEER' };
+  const role = normalizeRole(u.role);
+  const volunteerTabs = ['dashboard', 'menu', 'prep', 'recipes', 'safety', 'storage', 'checklists', 'eod', 'help'];
+  const staffTabs = [...volunteerTabs, 'menu_planner', 'stock', 'orders', 'receive', 'records', 'forecasting'];
+  const mgrTabs = [...staffTabs, 'report', 'users'];
+
+  if (role === 'ADMIN' || role === 'MANAGER') return mgrTabs;
+  if (role === 'STAFF') return staffTabs;
+  return volunteerTabs;
 }
 
 export function ensureOwnerIntegrity() {

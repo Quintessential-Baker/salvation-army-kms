@@ -7892,3 +7892,52 @@ document.addEventListener('click', (e) => {
 
 // === SMART_MENU_SUGGESTIONS_BOOT ===
 try { initSmartMenuPanelHooks(render, showToast); } catch (e) { console.warn('[KMS] Smart Menu Engine init:', e); }
+
+
+
+// === STRICT_ROLE_PERMISSION_GUARD ===
+(function enforceStrictRolePermissions() {
+  if (window.__kmsStrictRoleGuardWired) return;
+  window.__kmsStrictRoleGuardWired = true;
+
+  function sanitizeTabForCurrentRole() {
+    if (typeof state === "undefined" || !state || state.isLocked) return;
+    if (typeof getAllowedTabs !== "function") return;
+    const allowed = getAllowedTabs();
+    const cur = String(state.activeTab || "dashboard");
+    if (!allowed.includes(cur)) {
+      state.activeTab = allowed.includes("dashboard") ? "dashboard" : (allowed[0] || "help");
+    }
+  }
+
+  function scrubNonManagerPrices() {
+    if (typeof state === "undefined" || !state || state.isLocked) return;
+    const isMgr = typeof isMgmtOrHigher === "function" ? Boolean(isMgmtOrHigher()) : false;
+    if (isMgr) return;
+    const main = document.getElementById("app-main");
+    if (!main) return;
+    main.querySelectorAll("*").forEach(el => {
+      if (el.children.length === 0 && typeof el.textContent === "string") {
+        const t = el.textContent.trim();
+        if (/^~?\$[0-9,.]+(?:\s*\([^)]*\))?$/.test(t)) {
+          el.textContent = "";
+        }
+      }
+    });
+  }
+
+  sanitizeTabForCurrentRole();
+  scrubNonManagerPrices();
+
+  const mainEl = document.getElementById("app-main");
+  if (mainEl) {
+    new MutationObserver(() => {
+      sanitizeTabForCurrentRole();
+      scrubNonManagerPrices();
+    }).observe(mainEl, { childList: true });
+  }
+  setTimeout(() => {
+    sanitizeTabForCurrentRole();
+    scrubNonManagerPrices();
+  }, 150);
+})();
