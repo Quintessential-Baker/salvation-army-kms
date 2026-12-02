@@ -1,4 +1,4 @@
-import { showServiceCloseoutModal } from './service_closeout.js?v=1796183490947';
+import { showServiceCloseoutModal } from './service_closeout.js?v=1796183671151';
 import {localDateStr, closeModal, LOCATIONS, TEMP_CHECKS, CLEANING_TASKS, STOCK_UNITS, normStockUnit, cleanItemName, addDays, dLabel, parseFlexibleDate, nowStamp, uid, esc, normUnit, formatKitchenFraction, formatKitchenAmt, isAnnouncementActiveToday, showToast, openModal, askConfirm, SHELF_PRESETS, normalizeInventoryItem, serviceDaysBetween, allMonTueWedFriBetween } from './utils.js';
 // js/app.js?v=1796053455283'./utils.js';
 
@@ -28,7 +28,7 @@ import { renderMenu, showMenuPrintSuiteModal, showBulkMenuModal } from './views/
 import { renderPrep } from './views/prep.js?v=1796183200660';
 import { renderRecipes, COMMUNITY_KITCHEN_STARTERS } from './views/recipes.js';
 import { renderSafety, showBlankSafetySheetModal, showManualSafetyEntryModal } from './views/safety.js?v=1796147675579';
-import { renderStorage } from './views/storage.js?v=1796183490947';
+import { renderStorage } from './views/storage.js?v=1796183671151';
 import { renderChecklists } from './views/checklists.js';
 import { renderForecasting, destroyForecastChart } from './views/forecasting.js?v=1796182703382';
 import { renderRecords } from './views/records.js?v=1796055294437';
@@ -7195,36 +7195,46 @@ document.addEventListener('click', (e) => {
 })();
 
 
+
+
 // === SERVICE_CLOSEOUT_HANDLER ===
-(function wireServiceCloseout() {
-  if (window.__serviceCloseoutWired) return;
-  window.__serviceCloseoutWired = true;
+(function wireServiceCloseoutAndStorageLog() {
+  if (window.__closeoutAndStorageWired) return;
+  window.__closeoutAndStorageWired = true;
+  const STORAGE_TAB = "storage";
 
-  document.addEventListener('click', (e) => {
-    const btn = e.target?.closest?.('[data-mp-closeout]');
-    if (!btn) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    const ds = btn.getAttribute('data-mp-closeout');
-    if (!ds) return;
-    showServiceCloseoutModal(ds, (res) => {
-      if (typeof render === 'function') render();
-      if (!res.navigatedOnly && typeof showToast === 'function') {
-        const parts = [`Cooked ${res.cooked} / Served ${res.served}`];
-        if (res.deductedCount > 0) parts.push(`Deducted ${res.deductedCount} stock item(s)`);
-        if (res.savedLeftovers > 0) parts.push(`Tagged ${res.savedLeftovers} leftover(s) to FIFO`);
-        if (res.wasteCount > 0) parts.push(`Logged ${res.wasteCount} discarded`);
-        showToast(parts.join(' · '));
-      }
-    });
-  }, true);
-})();
-
-
-// === STORAGE_LOG_FILTERS_AND_LABEL_PRINT ===
-(function wireStorageLogUI() {
-  if (window.__storageLogUIWired) return;
-  window.__storageLogUIWired = true;
+  function buildLabelCardHtml(t) {
+    const raw = String(t.notes || '');
+    const tagM = raw.match(/Tag:\s*([A-Za-z0-9_-]+)/i);
+    const contM = raw.match(/Container:\s*([^|]+)/i);
+    const tagCode = tagM ? tagM[1].trim() : ('TAG-' + String(t.prep_date || '').slice(5, 10).replace('-', ''));
+    const container = contM ? contM[1].trim() : '';
+    return `
+      <div class="p-3 rounded-xl border-2 border-[#1b365d] bg-white text-slate-900 space-y-1.5 print-keep">
+        <div class="flex items-center justify-between border-b-2 border-[#b3122b] pb-1">
+          <span class="font-black text-[10px] uppercase text-[#1b365d]">Salvation Army Kitchen</span>
+          <span class="font-mono font-black text-[11px] bg-slate-100 px-1.5 py-0.5 rounded border border-slate-300">${esc(tagCode)}</span>
+        </div>
+        <div class="text-sm font-black leading-tight">${esc(t.item_name)}</div>
+        ${t.qty_label ? `<div class="text-xs font-bold text-emerald-800">${esc(t.qty_label)}</div>` : ''}
+        <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+          <div class="p-1.5 rounded bg-slate-50 border border-slate-200">
+            <div class="text-[9px] uppercase font-bold text-slate-500">Store In</div>
+            <div class="font-extrabold text-[#1b365d]">${esc(t.zone || '')}</div>
+            ${container ? `<div class="text-[10px] text-slate-600">${esc(container)}</div>` : ''}
+          </div>
+          <div class="p-1.5 rounded bg-red-50 border border-red-200">
+            <div class="text-[9px] uppercase font-bold text-red-700">USE BY</div>
+            <div class="text-xs font-black text-[#b3122b]">${esc(dLabel(t.use_by_date))}</div>
+            <div class="text-[9px] text-slate-600">${esc(t.use_by_date || '')}</div>
+          </div>
+        </div>
+        <div class="flex justify-between text-[10px] text-slate-600 pt-1 border-t border-slate-200">
+          <span>Prepped: ${esc(dLabel(t.prep_date))}</span>
+          <span>Temp: ${t.temp_f != null && t.temp_f !== '' ? esc(t.temp_f) + '°F' : '≤41°F'} &bull; ${esc(t.tagged_by || 'Staff')}</span>
+        </div>
+      </div>`;
+  }
 
   document.addEventListener('input', (e) => {
     if (e.target && e.target.id === 'storage-log-search') {
@@ -7235,65 +7245,102 @@ document.addEventListener('click', (e) => {
     }
   });
 
-  document.addEventListener('change', (e) => {
-    if (e.target && e.target.id === 'storage-log-zone') {
-      state._storageZoneFilter = e.target.value || 'ALL';
-      if (typeof render === 'function') render();
-    }
-  });
-
   document.addEventListener('click', (e) => {
-    const catBtn = e.target?.closest?.('[data-storage-cat]');
-    if (catBtn) {
+    // Open After-Lunch Closeout Modal
+    const coBtn = e.target?.closest?.('[data-mp-closeout]');
+    if (coBtn) {
       e.preventDefault();
-      state._storageCatFilter = catBtn.getAttribute('data-storage-cat') || 'ALL';
+      e.stopImmediatePropagation();
+      const ds = coBtn.getAttribute('data-mp-closeout');
+      if (!ds) return;
+      showServiceCloseoutModal(ds, (res) => {
+        if (res && res.openStorage) state.activeTab = STORAGE_TAB;
+        if (typeof render === 'function') render();
+        if (res && !res.navigatedOnly && typeof showToast === 'function') {
+          const parts = [`Cooked ${res.cooked} / Served ${res.served}`];
+          if (res.deductedCount > 0) parts.push(`Stock updated (${res.deductedCount})`);
+          if (res.savedLeftovers > 0) parts.push(`${res.savedLeftovers} container(s) tagged in Storage Log`);
+          if (res.wasteCount > 0) parts.push(`${res.wasteCount} tossed`);
+          showToast(parts.join(' · '));
+        }
+      });
+      return;
+    }
+
+    // Storage Log 1-Tap Filter Pills
+    const pillBtn = e.target?.closest?.('[data-storage-pill]');
+    if (pillBtn) {
+      e.preventDefault();
+      state._storagePill = pillBtn.getAttribute('data-storage-pill') || 'ALL';
       if (typeof render === 'function') render();
       return;
     }
 
+    // One-Click Toss All Expired
+    if (e.target?.closest?.('#btn-storage-toss-expired')) {
+      e.preventDefault();
+      const todayStr = typeof localDateStr === 'function' ? localDateStr() : new Date().toISOString().slice(0, 10);
+      const who = (typeof getActiveUser === 'function' && getActiveUser()?.name) || 'Staff';
+      let tossed = 0;
+      (state.storageTags || []).forEach(t => {
+        if (t && t.status === 'STORED' && t.use_by_date && t.use_by_date < todayStr) {
+          t.status = 'DISCARDED';
+          t.closed_by = who;
+          t.closed_at = todayStr;
+          tossed++;
+        }
+      });
+      if (tossed > 0) {
+        if (typeof logActivity === 'function') { try { logActivity('STORAGE', `Discarded ${tossed} expired container(s)`); } catch (_) {} }
+        if (typeof saveState === 'function') saveState();
+        if (typeof render === 'function') render();
+        if (typeof showToast === 'function') showToast(`Marked ${tossed} expired container(s) as tossed.`);
+      }
+      return;
+    }
+
+    // Batch Print Today's Labels (or All Active Labels)
+    if (e.target?.closest?.('#btn-storage-print-labels')) {
+      e.preventDefault();
+      const todayStr = typeof localDateStr === 'function' ? localDateStr() : new Date().toISOString().slice(0, 10);
+      const active = (state.storageTags || []).filter(t => t && t.status === 'STORED');
+      const todays = active.filter(t => t.prep_date === todayStr);
+      const list = todays.length ? todays : active;
+      if (!list.length) {
+        if (typeof showToast === 'function') showToast('No active storage labels to print.', 'warn');
+        return;
+      }
+      document.body.classList.add('printing-modal');
+      openModal(`Printable Day-Dot Labels (${list.length})`, `
+        <div class="space-y-3 text-xs">
+          <div class="flex items-center justify-between gap-2 no-print">
+            <span class="text-slate-600">Cut &amp; tape onto containers — matches your Storage &amp; Expiration Log.</span>
+            <button type="button" onclick="window.print()" class="kms-btn-navy px-4 py-1.5 text-xs font-extrabold">Print Labels (Letter)</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            ${list.map(buildLabelCardHtml).join('')}
+          </div>
+        </div>
+      `);
+      return;
+    }
+
+    // Print Single Container Label
     const lblBtn = e.target?.closest?.('[data-print-single-tag]');
     if (lblBtn) {
       e.preventDefault();
       const id = lblBtn.getAttribute('data-print-single-tag');
       const t = (state.storageTags || []).find(x => String(x.id) === String(id));
       if (!t || typeof openModal !== 'function') return;
-      const raw = String(t.notes || '');
-      const tagMatch = raw.match(/Tag:\s*([A-Za-z0-9_-]+)/i);
-      const contMatch = raw.match(/Container:\s*([^|]+)/i);
-      const tagCode = tagMatch ? tagMatch[1].trim() : ('TAG-' + String(t.prep_date || '').slice(5, 10).replace('-', ''));
-      const container = contMatch ? contMatch[1].trim() : '';
       document.body.classList.add('printing-modal');
-      openModal('Printable Day-Dot Container Label', `
+      openModal('Printable Container Label', `
         <div class="space-y-3 text-xs">
           <div class="flex justify-end no-print">
-            <button type="button" onclick="window.print()" class="kms-btn-navy px-4 py-1.5 text-xs font-bold">Print Label</button>
+            <button type="button" onclick="window.print()" class="kms-btn-navy px-4 py-1.5 text-xs font-extrabold">Print Label</button>
           </div>
-          <div class="max-w-sm mx-auto p-4 rounded-xl border-4 border-[#1b365d] bg-white text-slate-900 space-y-2">
-            <div class="flex items-center justify-between border-b-2 border-[#b3122b] pb-1.5">
-              <span class="font-black text-xs uppercase text-[#1b365d]">The Salvation Army Kitchen</span>
-              <span class="font-mono font-black text-xs bg-slate-100 px-2 py-0.5 rounded border border-slate-300">${esc(tagCode)}</span>
-            </div>
-            <div class="text-lg font-black leading-tight">${esc(t.item_name)}</div>
-            ${t.qty_label ? `<div class="text-sm font-bold text-emerald-800">Qty: ${esc(t.qty_label)}</div>` : ''}
-            <div class="grid grid-cols-2 gap-2 pt-1 text-xs">
-              <div class="p-2 rounded bg-slate-50 border border-slate-200">
-                <div class="text-[10px] uppercase font-bold text-slate-500">Stored In</div>
-                <div class="font-extrabold text-[#1b365d]">${esc(t.zone || '')}</div>
-                ${container ? `<div class="text-[11px] text-slate-600">${esc(container)}</div>` : ''}
-              </div>
-              <div class="p-2 rounded bg-red-50 border border-red-200">
-                <div class="text-[10px] uppercase font-bold text-red-700">USE BY / EXPIRES</div>
-                <div class="text-sm font-black text-[#b3122b]">${esc(dLabel(t.use_by_date))}</div>
-                <div class="text-[10px] text-slate-600">${esc(t.use_by_date || '')}</div>
-              </div>
-            </div>
-            <div class="flex justify-between text-[11px] text-slate-600 pt-1 border-t border-slate-200">
-              <span><strong>Prepped:</strong> ${esc(dLabel(t.prep_date))}</span>
-              <span><strong>Temp:</strong> ${t.temp_f != null && t.temp_f !== '' ? esc(t.temp_f) + '°F' : '≤41°F'} &bull; <strong>By:</strong> ${esc(t.tagged_by || 'Staff')}</span>
-            </div>
-          </div>
+          <div class="max-w-sm mx-auto">${buildLabelCardHtml(t)}</div>
         </div>
       `);
     }
-  });
+  }, true);
 })();
