@@ -24,7 +24,7 @@ import { renderStock } from './views/stock.js';
 import { renderOrders } from './views/orders.js';
 import { VENDOR_CATALOG, getCatalogMetaForItem, getEffectiveUnitPrice, committedAndNetAvailable } from './state.js';
 import { renderReceive, showDonationTaxReceiptModal } from './views/receive.js';
-import { renderMenu, showMenuPrintSuiteModal, showBulkMenuModal } from './views/menu.js?v=1796182703382';
+import { renderMenu, showMenuPrintSuiteModal, showBulkMenuModal } from './views/menu.js?v=1796184073804';
 import { renderPrep } from './views/prep.js?v=1796183200660';
 import { renderRecipes, COMMUNITY_KITCHEN_STARTERS } from './views/recipes.js';
 import { renderSafety, showBlankSafetySheetModal, showManualSafetyEntryModal } from './views/safety.js?v=1796147675579';
@@ -7264,6 +7264,17 @@ document.addEventListener('click', (e) => {
           showToast(parts.join(' · '));
         }
       });
+      return;
+    }
+
+    // Jump from Menu Leftovers Ready bar -> Storage Log (Cooked Leftovers filter)
+    if (e.target?.closest?.('[data-mp-open-storage]')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      state._storagePill = 'LEFTOVER';
+      state.activeTab = "storage";
+      if (typeof render === 'function') render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
 

@@ -616,6 +616,71 @@ export function renderMenu(main) {
     const circVal = (mp && mp.circumstance) || 'Normal Day';
     const sidesVal = (mp && mp.note) || '';
     const hasMeal = Boolean(rec || isLeftovers || (mp && mp.custom_title));
+    const showLeftoverReadyBar = !isServed && ds >= today && (
+      isLeftovers || /leftover/i.test(String((mp && mp.custom_title) || '') + ' ' + String((mp && mp.note) || ''))
+    );
+    let leftoverReadyBarHtml = '';
+    if (showLeftoverReadyBar) {
+      const validLeftovers = (state.storageTags || [])
+        .filter(t => t && t.status === 'STORED' && t.tag_category !== 'SALAD_BAR' && (!t.use_by_date || t.use_by_date >= ds))
+        .sort((a, b) => String(a.use_by_date || '').localeCompare(String(b.use_by_date || '')));
+
+      const parsePortions = (lbl) => {
+        const s = String(lbl || '');
+        const parenM = s.match(/\((\d+(?:\.\d+)?)\s*portions?\)/i);
+        if (parenM) return Number(parenM[1]) || 0;
+        const portM = s.match(/(\d+(?:\.\d+)?)\s*portions?/i);
+        if (portM) return Number(portM[1]) || 0;
+        return 0;
+      };
+
+      // Group by prep_date and take max portions per day so entrée + side from the same meal are not double-counted
+      const byPrepDay = new Map();
+      validLeftovers.forEach(t => {
+        const key = t.prep_date || t.id;
+        const p = parsePortions(t.qty_label);
+        byPrepDay.set(key, Math.max(byPrepDay.get(key) || 0, p));
+      });
+      const estMealPortions = Math.round(Array.from(byPrepDay.values()).reduce((s, n) => s + n, 0));
+
+      let verdictBadge = '';
+      let boxCls = 'border-slate-200 bg-slate-50';
+      if (!validLeftovers.length) {
+        verdictBadge = '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-extrabold text-[10px] uppercase">No Leftovers in Storage — Plan Backup Meal</span>';
+        boxCls = 'border-amber-200 bg-amber-50/50';
+      } else if (estMealPortions >= plannedVal && estMealPortions > 0) {
+        verdictBadge = `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-extrabold text-[10px] uppercase">Enough for Leftovers (~${estMealPortions} of ${plannedVal} portions)</span>`;
+        boxCls = 'border-emerald-200 bg-emerald-50/50';
+      } else if (estMealPortions > 0) {
+        verdictBadge = `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-extrabold text-[10px] uppercase">Short of Plan (~${estMealPortions} of ${plannedVal} portions — Consider Backup)</span>`;
+        boxCls = 'border-amber-200 bg-amber-50/50';
+      } else {
+        verdictBadge = `<span class="px-2 py-0.5 rounded bg-blue-100 text-[#1b365d] font-extrabold text-[10px] uppercase">${validLeftovers.length} Container${validLeftovers.length === 1 ? '' : 's'} Ready in Storage</span>`;
+        boxCls = 'border-blue-200 bg-blue-50/40';
+      }
+
+      const chipsHtml = validLeftovers.map(t => {
+        const cleanName = String(t.item_name || '').replace(/\s*\(leftover\)\s*/ig, '').trim();
+        return `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-slate-200 text-[11px] text-slate-800 shadow-sm">
+          <strong class="text-[#1b365d]">${esc(cleanName)}</strong>${t.qty_label ? ` <span class="text-emerald-800 font-bold">(${esc(t.qty_label)})</span>` : ''}
+          <span class="text-slate-500">&bull; ${esc(t.zone || 'Walk-In Cooler')} &bull; Exp ${esc(dLabel(t.use_by_date))}</span>
+        </span>`;
+      }).join('');
+
+      leftoverReadyBarHtml = `
+        <div class="rounded-lg border ${boxCls} p-2.5 space-y-2 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#1b365d]">Leftovers Ready in Storage (${validLeftovers.length})</span>
+              ${verdictBadge}
+            </div>
+            <button type="button" data-mp-open-storage="1" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-[#1b365d] font-bold text-[11px] no-print">Open Storage Log &rarr;</button>
+          </div>
+          ${validLeftovers.length
+            ? `<div class="flex flex-wrap gap-1.5">${chipsHtml}</div>`
+            : '<div class="text-[11px] text-slate-600">No active non-expired leftovers are logged for this date yet. Switch the meal dropdown above to your backup entrée if needed.</div>'}
+        </div>`;
+    }
     const closeMeta = (mp && mp.prep_checked_items && mp.prep_checked_items._closeout) || null;
     const stockDeducted = Boolean((mp && mp.prep_deducted) || (closeMeta && closeMeta.deducted));
     const selectVal = rec ? rec.id : (isLeftovers ? '__LEFTOVERS__' : '');
@@ -698,6 +763,7 @@ export function renderMenu(main) {
             </div>
           </div>
         </div>
+        ${leftoverReadyBarHtml}
       </div>`;
   };
 
