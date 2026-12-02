@@ -47,15 +47,7 @@ export function renderDashboard(main) {
     
       <div class="kms-card p-4 no-print">
         
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
-          <button type="button" data-tab="stock" class="kms-btn-navy px-3 py-2 text-center justify-center w-full text-xs font-bold text-xs sm:text-sm">Count / Update Stock</button>
-          ${isStaffOrHigher(u) ? `<button type="button" data-tab="receive" class="kms-btn-ok px-3 py-2 text-center justify-center w-full text-xs font-bold text-xs sm:text-sm">PO Check-In &amp; Donations</button>` : ''}
-          <button type="button" data-tab="safety" class="kms-btn-primary px-3 py-2 text-center justify-center w-full text-xs font-bold text-xs sm:text-sm">Log Temps (${tempsDone}/${TEMP_CHECKS.length})</button>
-          <button type="button" data-tab="prep" class="kms-btn-alt px-3 py-2 text-center justify-center w-full text-xs font-bold text-xs sm:text-sm">Next-Day Prep</button>
-          <button type="button" data-tab="storage" class="kms-btn-alt px-3 py-2 text-center justify-center w-full text-xs font-bold text-xs sm:text-sm">Date-Label Leftovers</button>
-          <button type="button" id="btn-start-tour" class="kms-btn-alt px-3 py-2 text-center justify-center w-full text-xs font-bold text-xs sm:text-sm">Guided Tour</button>
-          <button type="button" data-tab="help" class="kms-btn-alt px-3 py-2 text-center justify-center w-full text-xs font-bold text-xs sm:text-sm">Training &amp; Self-Test</button>
-        </div>
+        
       </div>
 
       ${expTags.length ? `
