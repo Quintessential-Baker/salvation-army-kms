@@ -18,7 +18,7 @@ import {STORAGE_KEY, SUPABASE_URL, SUPABASE_ANON_KEY, WEAK_PINS,
   updateSyncUI, edgeFetch, rpcLogin, rpcSetPin, pinErrorText,
   randomTempPin, stripLocalPins, requireRelogin,
   syncToSupabase, forceLiveStatus, initSupabase
-, computeAccurateOrderSuggestions, getAlertConfig, buildWeeklyExecutiveDigest, evaluateSmartAlertTriggers, resetTo1113Inventory, loadDecember2026Menu, getAutoHolidayAndOrderAnnouncements } from './state.js';
+, computeAccurateOrderSuggestions, getAlertConfig, buildWeeklyExecutiveDigest, evaluateSmartAlertTriggers, resetTo1113Inventory, loadDecember2026Menu, getAutoHolidayAndOrderAnnouncements , applyStandardExpirationOnReceive } from './state.js';
 window.getAlertConfig = window.getAlertConfig || function() { return Object.assign({ recipients: [], lowStock: false, dailySummary: false, fridayAudit: false, monthlyOrder: false, lastSent: '' }, (state && state.alertConfig) || {}); };
 
 import { renderDashboard } from './views/dashboard.js?v=1796209132305';

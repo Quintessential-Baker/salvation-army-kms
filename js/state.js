@@ -1339,6 +1339,59 @@ export function getDailyItemBurnRate(itemId, lookbackDays = 45) {
   return totalUsed / activeServiceDays;
 }
 
+// === STANDARD_SHELF_LIFE_AND_EXPIRATION_HELPERS ===
+export function getStandardShelfLifeDays(itemOrMeta) {
+  const it = itemOrMeta || {};
+  const label = String((it.name || "") + " " + (it.cat || it.category || "") + " " + (it.location || "") + " " + (it.zone || "")).toLowerCase();
+  if (/freezer/.test(label)) return 90;
+  if (/produce|salad|lettuce|celery|banana|apple|tomato|berry|berries|herb|fresh/.test(label)) return 5;
+  if (/cooler|dairy|milk|yogurt|cheese|cream|butter|ham|deli|meat|poultry|fish|turkey|hot dog|sausage/.test(label)) return 7;
+  return 180;
+}
+export function getItemExpirationInfo(item) {
+  const today = localDateStr();
+  if (!item || Number(item.on_hand || 0) <= 0) {
+    return { expDate: "", daysLeft: null, expiringSoon: false, expired: false, shelfLifeDays: getStandardShelfLifeDays(item) };
+  }
+  const meta = typeof getCatalogMetaForItem === "function" ? getCatalogMetaForItem(item) : {};
+  const shelfLifeDays = Number(item.shelf_life_days || getStandardShelfLifeDays({ ...item, cat: meta.cat }));
+  let expDate = String(item.exp_date || "").slice(0, 10);
+  if (!expDate && Array.isArray(state.transactions)) {
+    const recTx = state.transactions
+      .filter(t => t && String(t.item_id) === String(item.id) && String(t.tx_type || "").toUpperCase() === "RECEIVE" && !t.cleared)
+      .sort((a, b) => String(b.tx_date || b.created_at || "").localeCompare(String(a.tx_date || a.created_at || "")))[0];
+    if (recTx) {
+      expDate = String(recTx.exp_date || addDays(String(recTx.tx_date || today).slice(0, 10), shelfLifeDays)).slice(0, 10);
+    }
+  }
+  if (!expDate) expDate = addDays(today, shelfLifeDays);
+  const daysLeft = Math.round((new Date(expDate + "T12:00:00") - new Date(today + "T12:00:00")) / 86400000);
+  return { expDate, daysLeft, expired: daysLeft < 0, expiringSoon: daysLeft >= 0 && daysLeft <= 7, shelfLifeDays };
+}
+export function applyStandardExpirationOnReceive(item, qtyReceived, recDateStr) {
+  const baseDate = String(recDateStr || localDateStr()).slice(0, 10);
+  const meta = typeof getCatalogMetaForItem === "function" ? getCatalogMetaForItem(item) : {};
+  const shelfDays = Number((item && item.shelf_life_days) || getStandardShelfLifeDays({ ...item, cat: meta.cat }));
+  const expDate = addDays(baseDate, shelfDays);
+  if (item) { item.shelf_life_days = shelfDays; item.exp_date = expDate; }
+  const zone = String((item && item.location) || meta.zone || "Stockroom");
+  if (/cooler|freezer|produce/i.test(zone + " " + (meta.cat || ""))) {
+    state.storageTags = Array.isArray(state.storageTags) ? state.storageTags : [];
+    state.storageTags.push({
+      id: "tag-po-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+      item_name: (item && item.name) || "Received Item",
+      qty_label: String(qtyReceived) + " " + String(((item && item.unit) || meta.baseUnit || "ea")),
+      zone: zone,
+      tag_category: /salad/i.test((item && item.name) || "") ? "SALAD_BAR" : "INVENTORY_PO",
+      prep_date: baseDate,
+      use_by_date: addDays(baseDate, Math.min(7, shelfDays)),
+      status: "STORED",
+      created_by: (typeof getActiveUser === "function" && getActiveUser() && getActiveUser().name) || "Receiving"
+    });
+  }
+  return { expDate, shelfDays };
+}
+
 // === ADAPTIVE_LEARNING_PAR_ENGINE ===
 export function getItemRecentUsageRate(itemId, lookbackDays = 30) {
   const today = localDateStr();
@@ -1446,13 +1499,11 @@ export function computeAccurateOrderSuggestions(hz = 7) {
   const windowEnd = addDays(today, hz === 1 ? 4 : hz);
   const allDays = serviceDaysBetween(today, windowEnd);
   const useDays = hz === 1 ? allDays.slice(0, 1) : allDays;
-
   const plannedDays = useDays.filter(ds => {
-    const mp = (state.menuPlan || []).find(m => m.service_date === ds && m.status !== 'SERVED' && m.status !== 'CLOSED');
+    const mp = (state.menuPlan || []).find(m => m.service_date === ds && m.status !== "SERVED" && m.status !== "CLOSED");
     return Boolean(mp && mp.recipe_id);
   });
   const menuDemandMap = demandForDays(plannedDays);
-
   return (state.items || []).filter(x => x && !x.discontinued).map(x => {
     const meta = getCatalogMetaForItem(x);
     const adaptive = computeAdaptivePar(x, hz, menuDemandMap);
@@ -1461,45 +1512,25 @@ export function computeAccurateOrderSuggestions(hz = 7) {
     const onHand = round2(x.on_hand || 0);
     const inTransit = round2(onOrderQty(x.id) || 0);
     const available = round2(onHand + inTransit);
-
-    // Target requirement:
-    // - If manager locked a manual par, cover max(menuNeed, lockedPar)
-    // - Otherwise, cover actual upcoming menuNeed + verified recent burnNeed (0 if unused & unscheduled!)
-    const requiredTotal = x.par_locked
-      ? round2(Math.max(menuNeed, Number(x.par || 0)))
-      : round2(Math.max(menuNeed, burnNeed));
-
-    // Never suggest ordering if nothing is needed for upcoming menus or recent burn
+    const expInfo = getItemExpirationInfo(x);
+    const expiringSoon = Boolean(expInfo.expiringSoon && onHand > 0);
+    const expLabel = expiringSoon ? (expInfo.daysLeft === 0 ? "FIFO: Expires Today" : "FIFO: Exp in " + expInfo.daysLeft + "d") : "";
+    const requiredTotal = x.par_locked ? round2(Math.max(menuNeed, Number(x.par || 0))) : round2(Math.max(menuNeed, burnNeed));
     if (requiredTotal <= 0) return null;
-
+    if (expiringSoon && available >= requiredTotal) return null;
     const deficit = round2(requiredTotal - available);
     if (deficit <= 0.01) return null;
-
     const packQty = Math.max(1, Number(meta.packQty || 1));
     const orderQty = Math.max(1, Math.ceil(deficit / packQty));
     const unitPrice = Number(meta.casePrice || meta.unitPrice || x.unit_price || 0);
-    const reason = x.par_locked
-      ? 'Manual Par'
-      : (menuNeed > 0 && burnNeed > 0 ? 'Menu + Usage' : (menuNeed > 0 ? 'Planned Menu' : '30d Usage Burn'));
-
+    const baseReason = x.par_locked ? "Manual Par" : (menuNeed > 0 && burnNeed > 0 ? "Menu + Usage" : (menuNeed > 0 ? "Planned Menu" : "30d Usage Burn"));
+    const reason = expLabel ? (baseReason + " · " + expLabel) : baseReason;
     return {
-      itemId: x.id,
-      sku: meta.sku || x.sku || 'STK',
-      cat: meta.cat || x.location || 'General',
-      vendor: meta.vendor || (/milk|lemonade|tea|yogurt|butter/i.test(x.name || '') ? 'Marberger Dairy' : 'Jordan Banana'),
-      name: x.name,
-      onHand,
-      inTransit,
-      committed: menuNeed,
-      burnNeed,
-      parTarget: requiredTotal,
-      deficit,
-      reason,
-      baseUnit: meta.baseUnit || x.unit || 'ea',
-      orderQty,
-      unit: meta.orderUnit || x.unit || 'cs',
-      packQty,
-      unitPrice
+      itemId: x.id, sku: meta.sku || x.sku || "STK", cat: meta.cat || x.location || "General",
+      vendor: meta.vendor || (/milk|lemonade|tea|yogurt|butter/i.test(x.name || "") ? "Marberger Dairy" : "Jordan Banana"),
+      name: x.name, onHand, inTransit, committed: menuNeed, burnNeed, parTarget: requiredTotal, deficit,
+      reason, expiringSoon, expDate: expInfo.expDate, daysToExp: expInfo.daysLeft,
+      baseUnit: meta.baseUnit || x.unit || "ea", orderQty, unit: meta.orderUnit || x.unit || "cs", packQty, unitPrice
     };
   }).filter(Boolean);
 }
