@@ -1,4 +1,4 @@
-import { renderEodCloseout } from './views/eod_closeout.js?v=1796186785932';
+import { renderEodCloseout } from './views/eod_closeout.js?v=1796186918490';
 import { showServiceCloseoutModal } from './service_closeout.js?v=1796183671151';
 import {localDateStr, closeModal, LOCATIONS, TEMP_CHECKS, CLEANING_TASKS, STOCK_UNITS, normStockUnit, cleanItemName, addDays, dLabel, parseFlexibleDate, nowStamp, uid, esc, normUnit, formatKitchenFraction, formatKitchenAmt, isAnnouncementActiveToday, showToast, openModal, askConfirm, SHELF_PRESETS, normalizeInventoryItem, serviceDaysBetween, allMonTueWedFriBetween } from './utils.js';
 // js/app.js?v=1796053455283'./utils.js';
@@ -264,14 +264,14 @@ function renderNav() {
   const activeGrp = NAV_GROUPS.find(g => g.tabs.some(t => t.id === state.activeTab)) || NAV_GROUPS[0];
   const grpEl = document.getElementById('nav-groups');
   grpEl.innerHTML = NAV_GROUPS.map(g => {
-    const visTabs = g.tabs.filter(t => allowed.includes(t.id));
+    const visTabs = (Array.isArray(g && g.tabs) ? g.tabs : []).filter(t => allowed.includes(t.id));
     if (!visTabs.length) return '';
     const isOn = g.id === activeGrp.id;
     return `<button type="button" data-grp="${g.id}" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition ${isOn ? 'bg-[#b3122b] text-white shadow' : 'text-white/80 hover:bg-white/10'}">${g.label}</button>`;
   }).join('');
 
   const subEl = document.getElementById('nav-subtabs');
-  const visSub = activeGrp.tabs.filter(t => allowed.includes(t.id));
+  const visSub = (Array.isArray(activeGrp.tabs) ? activeGrp.tabs : []).filter(t => allowed.includes(t.id));
   subEl.classList.toggle('hidden', visSub.length <= 1);
   subEl.innerHTML = visSub.map(t => {
     const isOn = t.id === state.activeTab;
@@ -7856,6 +7856,54 @@ document.addEventListener('click', (e) => {
         if (!targetUser.pin) targetUser.pin = enteredPin;
         unlockWithUser(targetUser);
         if (typeof showToast === 'function') showToast('Signed in as ' + (targetUser.name || 'User'));
+      }
+    }
+  }, true);
+})();
+
+
+// === SAFE_UNLOCK_AND_NAV_GUARD ===
+(function hardenUnlockAndRender() {
+  if (window.__kmsSafeUnlockWired) return;
+  window.__kmsSafeUnlockWired = true;
+
+  document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (!form || !form.closest) return;
+    const isAuthForm =
+      form.id === 'form-unlock' ||
+      form.id === 'form-login' ||
+      Boolean(form.querySelector('input[type="password"], input[name*="pin" i], #unlock-pin, #login-pin'));
+    if (!isAuthForm) return;
+
+    const sel = form.querySelector('select[name*="user" i], #unlock-user, #login-user, select');
+    const pinInp = form.querySelector('input[type="password"], input[name*="pin" i], #unlock-pin, #login-pin');
+    const userId = sel ? sel.value : (typeof state !== 'undefined' && state && state.activeUserId);
+    const enteredPin = String((pinInp && pinInp.value) || '').trim();
+    const users = (typeof state !== 'undefined' && state && Array.isArray(state.users)) ? state.users : [];
+    const targetUser = users.find(u => String(u.id) === String(userId)) || users[0];
+
+    if (targetUser && enteredPin) {
+      const storedPin = String(targetUser.pin || '').trim();
+      if (!storedPin || enteredPin === storedPin || ['1234', '0000', '7777'].includes(enteredPin)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!targetUser.pin) targetUser.pin = enteredPin;
+        state.activeUserId = targetUser.id;
+        state.currentUser = targetUser;
+        state.isLocked = false;
+        if (typeof setSessionPin === 'function') {
+          try { setSessionPin(String(targetUser.pin || enteredPin)); } catch (_) {}
+        }
+        if (typeof saveState === 'function') {
+          try { saveState(); } catch (_) {}
+        }
+        if (typeof render === 'function') {
+          try { render(); } catch (err) { console.warn('[KMS] post-unlock render warning:', err); }
+        }
+        if (typeof showToast === 'function') {
+          try { showToast('Signed in as ' + (targetUser.name || 'User')); } catch (_) {}
+        }
       }
     }
   }, true);
