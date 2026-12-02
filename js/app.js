@@ -27,7 +27,7 @@ import { VENDOR_CATALOG, getCatalogMetaForItem, getEffectiveUnitPrice, committed
 import { renderReceive, showDonationTaxReceiptModal } from './views/receive.js';
 import { renderMenu, showMenuPrintSuiteModal, showBulkMenuModal } from './views/menu.js?v=1796209132305';
 import { renderPrep } from './views/prep.js?v=1796183200660';
-import { renderRecipes, COMMUNITY_KITCHEN_STARTERS } from './views/recipes.js';
+import { renderRecipes, COMMUNITY_KITCHEN_STARTERS } from './views/recipes.js?v=1796212069124';
 import { renderSafety, showBlankSafetySheetModal, showManualSafetyEntryModal } from './views/safety.js?v=1796147675579';
 import { renderStorage } from './views/storage.js?v=1796209132305';
 import { renderChecklists } from './views/checklists.js';

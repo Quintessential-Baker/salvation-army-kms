@@ -170,64 +170,72 @@ export function renderRecipes(main) {
   const pendSug = (state.recipeSuggestions || []).filter(s => s.status === 'PENDING');
   const discoverTab = state._recInputTab || 'search';
 
+  const linkedTotal = rec ? (rec.ingredients || []).filter(g => g.inv_id).length : 0;
+  const ingTotal = rec ? (rec.ingredients || []).length : 0;
+  const totalMin = rec ? (Number(rec.prep_min || 20) + Number(rec.cook_min || 35)) : 55;
+
   main.innerHTML = `
     <div class="space-y-4">
+      <!-- Unified Salvation Army Recipes Hero Banner -->
       <div class="rounded-xl border-2 border-[#1b365d] overflow-hidden shadow-sm">
-        <div class="sa-hero-banner px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+        <div class="sa-hero-banner px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
             <div class="w-10 h-10 rounded-lg bg-[#b3122b] text-white flex items-center justify-center font-black text-base shadow shrink-0">SA</div>
             <div class="min-w-0">
-              <div class="text-[10px] font-bold uppercase tracking-widest text-amber-300">The Salvation Army &bull; Butler, PA &bull; Standardized Recipes &amp; Forecast Scaling</div>
-              <h2 class="text-base sm:text-lg font-black tracking-tight leading-tight">Kitchen Recipe Book, Approval Queue &amp; Forecast Scaler</h2>
-              <div class="text-xs text-white/85 mt-0.5">Discover or submit recipes, approve with auto-pantry linking, and scale directly to forecasted service portions.</div>
+              <div class="text-[10px] font-bold uppercase tracking-widest text-amber-300">The Salvation Army &bull; Butler, PA &bull; Standardized Recipes &amp; Scaling</div>
+              <h2 class="text-base sm:text-lg font-black tracking-tight leading-tight">Kitchen Recipe Book &amp; Forecast Scaler</h2>
+              <div class="text-xs text-white/85 mt-0.5">Standardized 40&ndash;80 portion scaling, FDA Big 9 allergen flags, pantry linking &amp; printable QR cards.</div>
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2 no-print">
-            <span class="px-2.5 py-1 rounded-lg bg-white/15 text-white text-xs font-bold">Today's Forecast: ${predToday} Portions</span>
-            ${pendSug.length ? `<span class="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 text-xs font-extrabold">${pendSug.length} Pending Approval</span>` : ''}
+            <span class="px-2.5 py-1 rounded-full bg-white/15 border border-white/25 text-white text-xs font-bold">Today&apos;s Forecast: ${predToday} Portions</span>
+            ${pendSug.length ? `<span class="px-2.5 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-extrabold">${pendSug.length} Pending Approval</span>` : ''}
           </div>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <!-- LEFT COLUMN: Discovery, Input/Suggestion, Approval Queue & Saved List -->
-        <div class="space-y-3 no-print">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+        <!-- LEFT COLUMN: Discovery, Approval Queue & Saved Recipe Book -->
+        <div class="space-y-3.5 no-print">
 
-          <!-- 1. Easy Recipe Discovery & Input Hub -->
+          <!-- 1. Recipe Discovery & Input Hub -->
           <div class="kms-card p-4 space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <h2 class="text-sm font-extrabold uppercase tracking-wide text-[#1b365d]">${isMgr ? 'Find or Add Recipes' : 'Find or Suggest a Recipe'}</h2>
-              <div class="flex rounded-lg border border-[var(--line)] overflow-hidden text-[11px] font-bold">
-                <button type="button" data-rec-input-tab="search" class="px-2.5 py-1 ${discoverTab === 'search' ? 'bg-[#1b365d] text-white' : 'hover:bg-black/5'}">Find Online</button>
-                <button type="button" data-rec-input-tab="starters" class="px-2.5 py-1 ${discoverTab === 'starters' ? 'bg-[#1b365d] text-white' : 'hover:bg-black/5'}">Classics</button>
-                <button type="button" data-rec-input-tab="manual" class="px-2.5 py-1 ${discoverTab === 'manual' ? 'bg-[#1b365d] text-white' : 'hover:bg-black/5'}">${isMgr ? 'Write / Paste' : 'Suggest'}</button>
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#1b365d]">${isMgr ? 'Find or Add Recipes' : 'Find or Suggest a Recipe'}</h3>
+                <span class="text-[10px] font-bold opacity-60">Auto-links to pantry</span>
+              </div>
+              <div class="grid grid-cols-3 p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800/80 border border-[var(--line)] text-[11px] font-bold">
+                <button type="button" data-rec-input-tab="search" class="py-1.5 px-2 rounded-md text-center whitespace-nowrap transition ${discoverTab === 'search' ? 'bg-[#1b365d] text-white shadow-sm' : 'text-slate-700 dark:text-slate-200 hover:bg-white/60'}">Find Online</button>
+                <button type="button" data-rec-input-tab="starters" class="py-1.5 px-2 rounded-md text-center whitespace-nowrap transition ${discoverTab === 'starters' ? 'bg-[#1b365d] text-white shadow-sm' : 'text-slate-700 dark:text-slate-200 hover:bg-white/60'}">Classics</button>
+                <button type="button" data-rec-input-tab="manual" class="py-1.5 px-2 rounded-md text-center whitespace-nowrap transition ${discoverTab === 'manual' ? 'bg-[#1b365d] text-white shadow-sm' : 'text-slate-700 dark:text-slate-200 hover:bg-white/60'}">${isMgr ? 'Write / Paste' : 'Suggest'}</button>
               </div>
             </div>
 
             ${discoverTab === 'search' ? `
               <div class="space-y-2.5">
                 <form id="form-search-web-recipes" class="flex gap-1.5">
-                  <input id="web-rec-q-inp" name="q" type="text" required value="${esc(state._webRecQuery || '')}" placeholder="Search dishes (e.g. Lasagna, Chili, Chicken)..." class="kms-input flex-1 text-xs" />
+                  <input id="web-rec-q-inp" name="q" type="text" required value="${esc(state._webRecQuery || '')}" placeholder="Search dishes (Lasagna, Chili, Chicken)..." class="kms-input flex-1 text-xs py-1.5" />
                   <button type="submit" id="btn-search-web-rec" class="kms-btn-navy px-3 py-1.5 text-xs shrink-0">Search</button>
                 </form>
-                <div class="flex flex-wrap items-center gap-1 text-[11px]">
+                <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
                   <span class="opacity-65 font-semibold">Quick browse:</span>
                   ${['Beef', 'Chicken', 'Pasta', 'Soup', 'Pork', 'Casserole'].map(cat => `
-                    <button type="button" data-quick-web-rec="${cat}" class="px-2 py-0.5 rounded-full border border-[var(--line)] hover:bg-[#1b365d] hover:text-white font-semibold transition">${cat}</button>
+                    <button type="button" data-quick-web-rec="${cat}" class="px-2.5 py-0.5 rounded-full border border-[var(--line)] bg-[var(--card)] hover:bg-[#1b365d] hover:text-white hover:border-[#1b365d] font-semibold transition">${cat}</button>
                   `).join('')}
                 </div>
                 ${state._webRecQuery ? `
-                  <div class="space-y-1.5 pt-1 border-t border-[var(--line)]/60">
+                  <div class="space-y-1.5 pt-2 border-t border-[var(--line)]">
                     <div class="flex items-center justify-between text-[11px] opacity-75">
-                      <span>Results for "<strong>${esc(state._webRecQuery)}</strong>"</span>
+                      <span>Results for &ldquo;<strong>${esc(state._webRecQuery)}</strong>&rdquo;</span>
                       <button type="button" id="btn-clear-web-search" class="underline font-semibold">Clear</button>
                     </div>
                     ${!(state._webRecResults || []).length
-                      ? '<p class="text-[11px] opacity-75">No matches found — try another keyword or check the <strong>Classics</strong> tab.</p>'
+                      ? '<p class="text-[11px] opacity-75 py-1">No matches found &mdash; try another keyword or check the <strong>Classics</strong> tab.</p>'
                       : `<div class="max-h-60 overflow-y-auto space-y-1.5 pr-0.5">${(state._webRecResults || []).slice(0, 20).map(m => `
                           <div class="p-2 rounded-lg border border-[var(--line)] flex items-center justify-between gap-2 text-xs">
                             <div class="flex items-center gap-2 min-w-0">
-                              ${m.thumb ? `<img src="${esc(m.thumb)}" alt="" class="w-9 h-9 rounded object-cover shrink-0 border border-[var(--line)]" />` : ''}
+                              ${m.thumb ? `<img src="${esc(m.thumb)}" alt="" class="w-9 h-9 rounded-md object-cover shrink-0 border border-[var(--line)]" />` : ''}
                               <div class="min-w-0">
                                 <div class="font-bold truncate">${esc(m.title)}</div>
                                 <div class="text-[10px] opacity-65 truncate">${esc(m.subtitle || 'Main')}</div>
@@ -238,22 +246,22 @@ export function renderRecipes(main) {
                         `).join('')}</div>`}
                   </div>
                 ` : ''}
-                <form id="form-import-recipe-url" class="flex gap-1.5 pt-2 border-t border-[var(--line)]/60">
-                  <input name="url" type="url" required placeholder="Or paste any recipe webpage URL (https://...)" class="kms-input flex-1 text-xs" />
+                <form id="form-import-recipe-url" class="flex gap-1.5 pt-2 border-t border-[var(--line)]">
+                  <input name="url" type="url" required placeholder="Or paste any recipe webpage URL (https://...)" class="kms-input flex-1 text-xs py-1.5" />
                   <button type="submit" id="btn-import-url" class="kms-btn-alt px-2.5 py-1.5 text-xs font-semibold shrink-0">${isMgr ? 'Import URL' : 'Suggest URL'}</button>
                 </form>
               </div>
             ` : discoverTab === 'starters' ? `
-              <div class="space-y-1.5">
-                <p class="text-[11px] opacity-75">Pre-scaled 65-portion Salvation Army kitchen favorites — 1 click to ${isMgr ? 'add & link to pantry' : 'submit for approval'}:</p>
+              <div class="space-y-2">
+                <p class="text-[11px] opacity-75">Pre-scaled 65-portion Salvation Army kitchen favorites &mdash; 1 click to ${isMgr ? 'add &amp; link to pantry' : 'submit for approval'}:</p>
                 <div class="max-h-72 overflow-y-auto space-y-1.5 pr-0.5">
                   ${COMMUNITY_KITCHEN_STARTERS.map(st => `
                     <div class="p-2.5 rounded-lg border border-[var(--line)] flex items-center justify-between gap-2 text-xs">
                       <div class="min-w-0">
                         <div class="font-bold truncate">${esc(st.title)}</div>
-                        <div class="text-[10px] opacity-70">${esc(st.category)} &bull; ${st.ingredients.length} items &bull; ${st.prep_min + st.cook_min}m</div>
+                        <div class="text-[10px] opacity-70 mt-0.5">${esc(st.category)} &bull; ${st.ingredients.length} items &bull; ${st.prep_min + st.cook_min}m</div>
                       </div>
-                      <button type="button" data-add-starter-rec="${esc(st.id)}" class="${isMgr ? 'kms-btn-ok' : 'kms-btn-primary'} px-2.5 py-1 text-[11px] font-bold shrink-0">${isMgr ? '+ Add Recipe' : 'Suggest'}</button>
+                      <button type="button" data-add-starter-rec="${esc(st.id)}" class="${isMgr ? 'kms-btn-ok' : 'kms-btn-primary'} px-2.5 py-1 text-[11px] font-bold shrink-0">${isMgr ? '+ Add' : 'Suggest'}</button>
                     </div>
                   `).join('')}
                 </div>
@@ -261,7 +269,7 @@ export function renderRecipes(main) {
             ` : (isMgr ? `
               <form id="form-paste-recipe" class="space-y-2">
                 <div class="flex items-center justify-between text-[11px]">
-                  <span class="opacity-75">Paste or type any recipe (auto-links to Living Stock):</span>
+                  <span class="opacity-75">Paste or type any recipe:</span>
                   <button type="button" id="btn-fill-recipe-template" class="underline font-bold text-[#1b365d]">Fill Sample</button>
                 </div>
                 <textarea id="paste-recipe-raw" name="raw" rows="6" required placeholder="Recipe Title on Line 1&#10;Servings: 65&#10;12 lbs Ground beef&#10;6 cans Tomato sauce&#10;Directions:&#10;1. Brown beef and drain.&#10;2. Simmer with sauce to >=165°F." class="kms-input w-full text-xs font-mono"></textarea>
@@ -271,7 +279,7 @@ export function renderRecipes(main) {
               <form id="form-suggest-recipe" class="space-y-2">
                 <p class="text-[11px] opacity-75">Submit a recipe idea for Management approval and optional placement on the menu calendar.</p>
                 <input id="sug-title-inp" name="title" type="text" required placeholder="Recipe name (e.g. Baked Ziti)" class="kms-input w-full text-xs" />
-                <div class="grid grid-cols-2 gap-1.5">
+                <div class="grid grid-cols-2 gap-2">
                   <div>
                     <label class="block text-[10px] font-bold uppercase opacity-65 mb-0.5">Base Servings</label>
                     <input id="sug-serv-inp" name="servings" type="number" min="1" max="250" value="${predToday}" class="kms-input w-full text-xs" />
@@ -291,7 +299,7 @@ export function renderRecipes(main) {
           ${pendSug.length ? `
             <div class="kms-card p-4 space-y-2.5 border-l-4 border-l-amber-500">
               <div class="flex items-center justify-between">
-                <h3 class="text-xs font-extrabold uppercase tracking-wide text-amber-800">Pending Recipe Approvals (${pendSug.length})</h3>
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-amber-800">Pending Approvals (${pendSug.length})</h3>
                 <span class="tag tag-LOW">Needs Review</span>
               </div>
               ${pendSug.map(s => {
@@ -326,168 +334,232 @@ export function renderRecipes(main) {
           <!-- 3. Saved Recipe Book -->
           <div class="kms-card p-4 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <h3 class="text-sm font-bold">Saved Recipe Book (${state.recipes.length})</h3>
+              <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#1b365d]">Saved Recipe Book (${state.recipes.length})</h3>
               <div class="flex items-center gap-1.5">
-                ${isMgr ? `<button type="button" id="btn-bulk-recipes" class="kms-btn-alt px-2.5 py-1 text-xs">Bulk Edit</button>` : ''}
-                <button type="button" id="btn-scan-recipe-qr" class="kms-btn-navy px-2.5 py-1 text-xs">Scan QR</button>
+                ${isMgr ? `<button type="button" id="btn-bulk-recipes" class="kms-btn-alt px-2.5 py-1 text-[11px]">Bulk Edit</button>` : ''}
+                <button type="button" id="btn-scan-recipe-qr" class="kms-btn-navy px-2.5 py-1 text-[11px]">Scan QR</button>
               </div>
             </div>
-            <input id="rec-search-inp" type="text" value="${esc(state._recSearch || '')}" placeholder="Filter saved recipes by name or category..." class="kms-input w-full text-xs" />
+            <input id="rec-search-inp" type="text" value="${esc(state._recSearch || '')}" placeholder="Filter saved recipes by name or category..." class="kms-input w-full text-xs py-1.5" />
             <div id="rec-qr-wrap" class="hidden border border-[var(--line)] rounded-lg p-2 bg-black/5">
               <div id="rec-qr-reader" class="w-full"></div>
               <button type="button" id="btn-stop-recipe-qr" class="kms-btn-alt w-full py-1 text-xs mt-1.5">Stop Camera</button>
             </div>
-            <div class="space-y-1.5 max-h-96 overflow-y-auto">
-              ${!filteredRecs.length ? '<p class="text-xs opacity-65 py-2 text-center">No matching recipes.</p>' : filteredRecs.map(r => {
+            <div class="space-y-1.5 max-h-[26rem] overflow-y-auto pr-0.5">
+              ${!filteredRecs.length ? '<p class="text-xs opacity-65 py-3 text-center">No matching recipes.</p>' : filteredRecs.map(r => {
                 const linkedCount = (r.ingredients || []).filter(g => g.inv_id).length;
                 const totalIngs = (r.ingredients || []).length;
+                const active = rec && r.id === rec.id;
                 return `
-                <button type="button" data-sel-rec="${r.id}" class="w-full text-left p-2.5 rounded-lg border text-xs ${rec && r.id === rec.id ? 'border-[#b3122b] bg-[#b3122b]/10 font-bold' : 'border-[var(--line)] hover:bg-black/5'}">
-                  <div class="flex items-center justify-between gap-1">
-                    <span class="truncate">${esc(r.name)}</span>
-                    <span class="text-[10px] px-1.5 py-0.5 rounded ${linkedCount === totalIngs && totalIngs > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-black/10 opacity-75'} shrink-0">${linkedCount}/${totalIngs} linked</span>
+                <button type="button" data-sel-rec="${r.id}" class="w-full text-left p-2.5 rounded-lg border text-xs transition ${active ? 'border-[#b3122b] border-l-4 bg-[#b3122b]/[0.07]' : 'border-[var(--line)] hover:border-[#1b365d]/40 hover:bg-black/[0.02]'}">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold truncate ${active ? 'text-[#1b365d]' : ''}">${esc(r.name)}</span>
+                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full ${linkedCount === totalIngs && totalIngs > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'} shrink-0">${linkedCount}/${totalIngs}</span>
                   </div>
-                  <div class="opacity-65 font-normal mt-0.5">${esc(r.category)} &bull; Base ${r.base_servings} servings</div>
+                  <div class="text-[11px] opacity-65 mt-0.5">${esc(r.category || 'Main')} &bull; Base ${r.base_servings} portions</div>
                 </button>
               `; }).join('')}
             </div>
           </div>
         </div>
 
-        <!-- RIGHT 2 COLUMNS: Active Recipe Card & Forecast-Driven Scaler -->
-        <div class="lg:col-span-2 kms-card p-4 space-y-4">
-          ${!rec ? '<p class="text-sm opacity-70">Select or add a recipe from the left panel.</p>' : `
-            <div class="flex flex-wrap justify-between items-start gap-2 border-b border-[var(--line)] pb-3 print-keep">
-              <div class="flex items-start gap-3">
-                ${rec.photo_url ? `<img src="${esc(rec.photo_url)}" alt="${esc(rec.name)}" class="w-20 h-20 sm:w-24 sm:h-24 rounded-xl object-cover border border-[var(--line)] shrink-0" />` : ''}
-                <div>
-                  <div class="text-[11px] font-bold uppercase opacity-60">${esc(rec.category || 'Main')} &bull; Prep ${rec.prep_min || 20}m &bull; Cook ${rec.cook_min || 35}m &bull; ID: ${esc(rec.id)}</div>
-                  <h2 class="text-lg font-bold">${esc(rec.name)}</h2>
-                  ${(rec.allergens || []).length ? `<p class="text-xs font-bold text-[#b3122b]">Contains: ${esc(rec.allergens.join(', '))}</p>` : ''}
-                  ${rec.notes ? `<p class="text-xs opacity-75 mt-0.5">${esc(rec.notes)}</p>` : ''}
+        <!-- RIGHT 2 COLUMNS: Active Recipe Sheet & Forecast-Driven Scaler -->
+        <div class="lg:col-span-2 kms-card p-5 space-y-5">
+          ${!rec ? '<div class="py-10 text-center text-sm opacity-70">Select or add a recipe from the left panel to view and scale ingredients.</div>' : `
+            <!-- Recipe Title, Badges & Action Toolbar -->
+            <div class="space-y-3 border-b border-[var(--line)] pb-4 print-keep">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="flex items-start gap-3.5 min-w-0">
+                  ${rec.photo_url ? `<img src="${esc(rec.photo_url)}" alt="${esc(rec.name)}" class="w-20 h-20 sm:w-24 sm:h-24 rounded-xl object-cover border border-[var(--line)] shadow-sm shrink-0" />` : ''}
+                  <div class="space-y-1.5 min-w-0">
+                    <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                      <span class="px-2 py-0.5 rounded-full bg-[#1b365d]/10 text-[#1b365d] uppercase tracking-wide">${esc(rec.category || 'Main Entree')}</span>
+                      <span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">Prep ${rec.prep_min || 20}m &bull; Cook ${rec.cook_min || 35}m (${totalMin}m total)</span>
+                      <span class="px-2 py-0.5 rounded-full ${linkedTotal === ingTotal && ingTotal > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">${linkedTotal}/${ingTotal} Pantry Linked</span>
+                    </div>
+                    <h2 class="text-xl sm:text-2xl font-black tracking-tight text-[#1b365d] dark:text-white leading-tight">${esc(rec.name)}</h2>
+                    ${(rec.allergens || []).length ? `
+                      <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#b3122b]">Allergens:</span>
+                        ${rec.allergens.map(al => `<span class="tag tag-OUT">${esc(al)}</span>`).join('')}
+                      </div>
+                    ` : '<div class="text-[11px] font-semibold text-emerald-700">No FDA Big 9 allergens flagged</div>'}
+                    ${rec.notes ? `<p class="text-xs opacity-80 leading-relaxed">${esc(rec.notes)}</p>` : ''}
+                  </div>
                 </div>
               </div>
-              <div class="flex flex-wrap gap-1.5 no-print">
-                ${isMgr ? `<button type="button" data-autolink-rec="${rec.id}" class="kms-btn-ok px-3 py-1 text-xs font-bold" title="Match ingredients to Living Stock for automatic BOM deduction">Auto-Link Pantry</button>` : ''}
-                <button type="button" id="btn-toggle-rec-matrix" class="kms-btn-alt px-3 py-1 text-xs">${showMatrix ? 'Single Scale View' : '40–80 Quick-Scan Table'}</button>
-                <button type="button" id="btn-print-recipe-sheet" class="kms-btn-navy px-3 py-1 text-xs">Print Recipe + QR</button>
-                ${isMgr ? `<button type="button" data-edit-rec="${rec.id}" class="kms-btn-alt px-3 py-1 text-xs">Edit</button><button type="button" data-del-rec="${rec.id}" class="kms-btn-alt px-3 py-1 text-xs">Delete</button>` : ''}
+
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1 no-print">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button type="button" id="btn-print-recipe-sheet" class="kms-btn-navy px-3 py-1.5 text-xs">Print Recipe + QR</button>
+                  <button type="button" id="btn-toggle-rec-matrix" class="kms-btn-alt px-3 py-1.5 text-xs">${showMatrix ? 'Single Scale View' : '40&ndash;80 Quick-Scan Table'}</button>
+                  ${isMgr ? `<button type="button" data-autolink-rec="${rec.id}" class="kms-btn-ok px-3 py-1.5 text-xs" title="Match ingredients to Living Stock for automatic BOM deduction">Auto-Link Pantry</button>` : ''}
+                </div>
+                ${isMgr ? `
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" data-edit-rec="${rec.id}" class="kms-btn-alt px-3 py-1.5 text-xs">Edit Recipe</button>
+                    <button type="button" data-del-rec="${rec.id}" class="px-2.5 py-1.5 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 text-xs font-bold transition">Delete</button>
+                  </div>
+                ` : ''}
               </div>
             </div>
 
             <!-- FORECAST-DRIVEN PORTION SCALER -->
-            <div class="bg-[#1b365d]/5 border border-[#1b365d]/20 p-3.5 rounded-xl space-y-2.5 text-xs">
-              <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="rounded-xl border border-[#1b365d]/20 bg-[#1b365d]/[0.03] p-4 space-y-3 text-xs">
+              <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#1b365d]">Forecast-Driven Portion Scaler</div>
-                  <div class="text-[11px] opacity-75">Tap any upcoming service day below to scale this recipe to the exact forecasted headcount.</div>
+                  <div class="text-xs font-extrabold uppercase tracking-wider text-[#1b365d]">Forecast-Driven Portion Scaler</div>
+                  <div class="text-[11px] opacity-75 mt-0.5">Tap any upcoming service day to scale to its forecasted headcount, or set a custom yield.</div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                  <label class="font-bold">Target Yield: <input id="rec-scale-inp" type="number" min="1" max="250" value="${scale}" class="kms-input w-20 text-center font-black text-[#b3122b] ml-1" /> port.</label>
-                  <label class="font-bold opacity-80">Base: <input id="rec-base-inp" type="number" min="1" value="${rec.base_servings}" data-rec-base="${rec.id}" ${!isMgr ? 'disabled' : ''} class="kms-input w-16 text-center font-bold ml-1" /></label>
+                  <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--card)] border border-[var(--line)] font-bold">
+                    <span class="text-[11px] opacity-75">Target Yield</span>
+                    <input id="rec-scale-inp" type="number" min="1" max="250" value="${scale}" class="kms-input w-16 py-0.5 text-center font-black text-[#b3122b]" />
+                    <span class="text-[11px] opacity-75">port.</span>
+                  </label>
+                  <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--card)] border border-[var(--line)] font-bold">
+                    <span class="text-[11px] opacity-75">Base</span>
+                    <input id="rec-base-inp" type="number" min="1" value="${rec.base_servings}" data-rec-base="${rec.id}" ${!isMgr ? 'disabled' : ''} class="kms-input w-14 py-0.5 text-center font-bold" />
+                  </label>
+                  <span class="px-2.5 py-1 rounded-lg bg-[#1b365d] text-white font-extrabold text-[11px]">${factor.toFixed(2)}&times;</span>
                 </div>
               </div>
 
-              <!-- Upcoming Service Days Forecast Strip -->
-              <div class="flex flex-wrap gap-1.5 no-print">
+              <!-- Upcoming Service Days Grid (Clean, No Clipping) -->
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 no-print">
                 ${upcomingServiceDays.map(d => {
                   const isSelected = state._recTargetDate === d.ds || (!state._recTargetDate && d.ds === today && scale === d.portions);
                   return `
-                    <button type="button" data-rec-forecast-day="${d.ds}:${d.portions}:${esc(d.recipeId)}" class="px-2.5 py-1.5 rounded-lg border text-left transition ${isSelected ? 'bg-emerald-700 text-white border-emerald-700 shadow-sm' : 'bg-white border-[var(--line)] hover:border-emerald-600'}">
-                      <div class="font-extrabold text-[11px]">${esc(d.label)}: ${d.portions} Portions</div>
-                      <div class="text-[10px] ${isSelected ? 'text-emerald-100' : 'opacity-70'} truncate max-w-[155px]">${esc(d.mealName)}</div>
+                    <button type="button" data-rec-forecast-day="${d.ds}:${d.portions}:${esc(d.recipeId)}" class="p-2.5 rounded-lg border text-left transition flex flex-col justify-between gap-0.5 ${isSelected ? 'bg-emerald-700 text-white border-emerald-700 shadow-sm' : 'bg-[var(--card)] border-[var(--line)] hover:border-[#1b365d]'}">
+                      <div class="flex items-center justify-between gap-1">
+                        <span class="font-extrabold text-[11px]">${esc(d.label)}</span>
+                        <span class="text-[10px] font-black px-1.5 py-0.5 rounded ${isSelected ? 'bg-white/20 text-white' : 'bg-[#1b365d]/10 text-[#1b365d]'}">${d.portions} port.</span>
+                      </div>
+                      <div class="text-[11px] leading-snug ${isSelected ? 'text-emerald-100' : 'opacity-75'} truncate">${esc(d.mealName)}</div>
                     </button>
                   `;
                 }).join('')}
               </div>
 
-              <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--line)]/60 no-print">
-                <div class="flex flex-wrap gap-1">
-                  ${[40, 45, 50, 55, 60, 65, 70, 75, 80].map(p => `
-                    <button type="button" data-rec-preset="${p}" class="px-2 py-0.5 rounded font-semibold border ${scale === p ? 'bg-[#b3122b] text-white border-[#b3122b]' : 'kms-btn-alt'}">${p}</button>
-                  `).join('')}
+              <!-- Quick Presets + Slider -->
+              <div class="space-y-2 pt-2 border-t border-[var(--line)] no-print">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap gap-1">
+                    ${[40, 45, 50, 55, 60, 65, 70, 75, 80].map(p => `
+                      <button type="button" data-rec-preset="${p}" class="px-2.5 py-1 rounded-md font-bold border text-[11px] transition ${scale === p ? 'bg-[#b3122b] text-white border-[#b3122b] shadow-sm' : 'kms-btn-alt'}">${p}</button>
+                    `).join('')}
+                  </div>
+                  <span class="text-[11px] font-semibold opacity-70">Slide or tap preset (40&ndash;80)</span>
                 </div>
-                <span class="text-[11px] font-bold text-[#1b365d]">Scale Factor: ${factor.toFixed(2)}x base</span>
+                <input id="rec-scale-slider" type="range" min="40" max="80" step="1" value="${Math.min(80, Math.max(40, scale))}" class="w-full accent-[#b3122b]" />
               </div>
-              <input id="rec-scale-slider" type="range" min="40" max="80" step="1" value="${Math.min(80, Math.max(40, scale))}" class="w-full accent-[#b3122b] no-print" />
             </div>
 
-            ${showMatrix ? `
-              <div class="overflow-x-auto border border-[var(--line)] rounded-lg">
-                <table class="w-full text-left text-xs">
-                  <thead>
-                    <tr class="border-b border-[var(--line)] bg-black/5 uppercase">
-                      <th class="p-2">Ingredient</th>
-                      ${Array.from(new Set([40, 50, scale, 70, 80])).sort((a, b) => a - b).map(p => `<th class="p-2 text-center ${scale === p ? 'text-[#b3122b] font-bold' : ''}">${p} Port.${p === scale ? ' ★' : ''}</th>`).join('')}
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-[var(--line)]">
-                    ${(rec.ingredients || []).map(g => `
-                      <tr>
-                        <td class="p-2 font-bold">${esc(g.name)}</td>
-                        ${Array.from(new Set([40, 50, scale, 70, 80])).sort((a, b) => a - b).map(p => {
-                          const f = p / (rec.base_servings || 65);
-                          return `<td class="p-2 text-center font-semibold ${scale === p ? 'bg-[#b3122b]/10 text-[#b3122b]' : ''}">${esc(formatKitchenAmt((g.qty || 0) * f, g.unit))}</td>`;
-                        }).join('')}
-                      </tr>
-                    `).join('')}
-                  </tbody>
-                </table>
+            <!-- INGREDIENTS SECTION -->
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#1b365d]">
+                  ${showMatrix ? '40&ndash;80 Portion Quick-Scan Matrix' : `Scaled Ingredients for ${scale} Portions (${ingTotal})`}
+                </h3>
+                ${!showMatrix && isMgr ? '<span class="text-[11px] opacity-65 no-print">Click <strong>Edit / Link</strong> on any row to adjust base qty or stock link.</span>' : ''}
               </div>
-            ` : `
-              <div class="space-y-2">
-                ${(rec.ingredients || []).map((g, i) => {
-                  const invItem = g.inv_id ? state.items.find(x => x.id === g.inv_id) : null;
-                  const deductAtScale = invItem && g.per100 ? fmtNum((g.per100 * scale) / 100) : null;
-                  const unitOpts = Array.from(new Set([...KITCHEN_UNITS, normUnit(g.unit)]));
-                  return `
-                  <div class="p-2.5 rounded-lg border border-[var(--line)] text-xs space-y-1.5 print-keep">
-                    <div class="flex justify-between items-center gap-2 font-bold">
-                      <span>${esc(g.name)}${g.inv_id && onOrderQty(g.inv_id) > 0 ? ` <span class="tag tag-LOW ml-1 no-print">On PO: ${onOrderQty(g.inv_id)}</span>` : ''}</span>
-                      <span class="text-sm text-[#b3122b]">${esc(formatKitchenAmt((g.qty || 0) * factor, g.unit))}</span>
-                    </div>
-                    ${invItem && deductAtScale ? `<div class="text-[11px] opacity-65 no-print">Pantry BOM link: deducts ~${deductAtScale} ${esc(invItem.unit)} of <strong>${esc(invItem.name)}</strong> (On hand: ${invItem.on_hand} ${esc(invItem.unit)}) at ${scale} portions</div>` : ''}
-                    ${isMgr ? `
-                      <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[var(--line)]/60 opacity-85 no-print">
-                        <input type="text" value="${esc(g.name)}" data-rec-ing="${rec.id}:${i}:name" class="kms-input w-36 text-xs font-semibold" title="Ingredient name" /><span class="font-semibold">Base (${rec.base_servings}):</span>
-                        <input type="number" step="0.25" min="0" value="${g.qty || 0}" data-rec-ing="${rec.id}:${i}:qty" class="kms-input w-16 text-xs text-center" title="Kitchen amount at base servings" />
-                        <select data-rec-ing="${rec.id}:${i}:unit" class="kms-input text-xs">${unitOpts.map(u => `<option value="${esc(u)}" ${normUnit(g.unit) === u ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select>
-                        <span>&rarr; Stock:</span>
-                        <select data-rec-ing="${rec.id}:${i}:inv_id" class="kms-input text-xs max-w-[170px]">
-                          <option value="">(not tracked)</option>
-                          ${state.items.map(x => `<option value="${x.id}" ${g.inv_id === x.id ? 'selected' : ''}>${esc(x.name)} (${esc(x.unit)})</option>`).join('')}
-                        </select>
-                        ${invItem ? `
-                          <span>1 ${esc(invItem.unit)} =</span>
-                          <input type="number" step="0.5" min="0" value="${g.stock_per_unit || ''}" placeholder="auto" data-rec-ing="${rec.id}:${i}:stock_per_unit" class="kms-input w-16 text-xs text-center" title="How many recipe units are in 1 stock unit" />
-                          <span>${esc(normUnit(g.unit))}</span>
-                        ` : ''}
-                        <button type="button" data-del-rec-ing="${rec.id}:${i}" class="ml-auto text-red-600 hover:underline font-semibold" title="Remove ingredient">Remove</button>
+
+              ${showMatrix ? `
+                <div class="overflow-x-auto border border-[var(--line)] rounded-xl">
+                  <table class="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr>
+                        <th class="py-2 px-3">Ingredient</th>
+                        ${Array.from(new Set([40, 50, scale, 70, 80])).sort((a, b) => a - b).map(p => `<th class="py-2 px-3 text-center ${scale === p ? 'bg-[#b3122b] text-white' : ''}">${p} Port.${p === scale ? ' &starf;' : ''}</th>`).join('')}
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-[var(--line)]">
+                      ${(rec.ingredients || []).map(g => `
+                        <tr>
+                          <td class="py-2 px-3 font-bold">${esc(g.name)}</td>
+                          ${Array.from(new Set([40, 50, scale, 70, 80])).sort((a, b) => a - b).map(p => {
+                            const f = p / (rec.base_servings || 65);
+                            return `<td class="py-2 px-3 text-center font-semibold ${scale === p ? 'bg-[#b3122b]/10 text-[#b3122b] font-extrabold' : ''}">${esc(formatKitchenAmt((g.qty || 0) * f, g.unit))}</td>`;
+                          }).join('')}
+                        </tr>
+                      `).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              ` : `
+                <div class="rounded-xl border border-[var(--line)] divide-y divide-[var(--line)] overflow-hidden">
+                  ${(rec.ingredients || []).map((g, i) => {
+                    const invItem = g.inv_id ? state.items.find(x => x.id === g.inv_id) : null;
+                    const deductAtScale = invItem && g.per100 ? fmtNum((g.per100 * scale) / 100) : null;
+                    const unitOpts = Array.from(new Set([...KITCHEN_UNITS, normUnit(g.unit)]));
+                    return `
+                    <div class="p-3 bg-[var(--card)] text-xs space-y-2 print-keep">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="min-w-0">
+                          <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="font-bold text-sm">${esc(g.name)}</span>
+                            ${invItem ? `<span class="tag tag-OK no-print">Linked</span>` : '<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 no-print">Unlinked</span>'}
+                            ${g.inv_id && onOrderQty(g.inv_id) > 0 ? `<span class="tag tag-LOW no-print">On PO: ${onOrderQty(g.inv_id)}</span>` : ''}
+                          </div>
+                          ${invItem && deductAtScale ? `<div class="text-[11px] opacity-65 mt-0.5 no-print">Deducts ~${deductAtScale} ${esc(invItem.unit)} of <strong>${esc(invItem.name)}</strong> (On hand: ${invItem.on_hand} ${esc(invItem.unit)})</div>` : ''}
+                        </div>
+                        <div class="flex items-center gap-3 shrink-0">
+                          <span class="text-sm sm:text-base font-black text-[#b3122b] tabular-nums">${esc(formatKitchenAmt((g.qty || 0) * factor, g.unit))}</span>
+                        </div>
                       </div>
-                    ` : ''}
-                  </div>
-                `; }).join('')}
+                      ${isMgr ? `
+                        <details class="no-print">
+                          <summary class="text-[11px] font-bold text-[#1b365d] cursor-pointer select-none opacity-75 hover:opacity-100">Edit / Link Pantry BOM</summary>
+                          <div class="mt-2 pt-2 border-t border-[var(--line)] flex flex-wrap items-center gap-1.5 text-[11px]">
+                            <input type="text" value="${esc(g.name)}" data-rec-ing="${rec.id}:${i}:name" class="kms-input w-36 text-xs font-semibold py-1" title="Ingredient name" />
+                            <span class="font-semibold opacity-75">Base (${rec.base_servings}):</span>
+                            <input type="number" step="0.25" min="0" value="${g.qty || 0}" data-rec-ing="${rec.id}:${i}:qty" class="kms-input w-16 text-xs text-center py-1" title="Kitchen amount at base servings" />
+                            <select data-rec-ing="${rec.id}:${i}:unit" class="kms-input text-xs py-1">${unitOpts.map(u => `<option value="${esc(u)}" ${normUnit(g.unit) === u ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select>
+                            <span class="opacity-75">&rarr; Stock:</span>
+                            <select data-rec-ing="${rec.id}:${i}:inv_id" class="kms-input text-xs py-1 max-w-[175px]">
+                              <option value="">(not tracked)</option>
+                              ${state.items.map(x => `<option value="${x.id}" ${g.inv_id === x.id ? 'selected' : ''}>${esc(x.name)} (${esc(x.unit)})</option>`).join('')}
+                            </select>
+                            ${invItem ? `
+                              <span class="opacity-75">1 ${esc(invItem.unit)} =</span>
+                              <input type="number" step="0.5" min="0" value="${g.stock_per_unit || ''}" placeholder="auto" data-rec-ing="${rec.id}:${i}:stock_per_unit" class="kms-input w-16 text-xs text-center py-1" title="How many recipe units are in 1 stock unit" />
+                              <span class="opacity-75">${esc(normUnit(g.unit))}</span>
+                            ` : ''}
+                            <button type="button" data-del-rec-ing="${rec.id}:${i}" class="ml-auto text-red-600 hover:underline font-bold" title="Remove ingredient">Remove</button>
+                          </div>
+                        </details>
+                      ` : ''}
+                    </div>
+                  `; }).join('')}
+                </div>
+
                 ${isMgr ? `
-                  <form id="form-add-rec-ing" data-rec-id="${esc(rec.id)}" class="p-2.5 rounded-lg border border-dashed border-[var(--line)] flex flex-wrap items-center gap-1.5 text-xs no-print">
-                    <input name="name" type="text" required placeholder="+ Add ingredient (e.g. Garlic powder)" class="kms-input flex-1 min-w-[150px] text-xs" />
-                    <input name="qty" type="number" step="0.25" min="0.1" required placeholder="Qty" class="kms-input w-16 text-xs text-center" />
-                    <select name="unit" class="kms-input text-xs">${KITCHEN_UNITS.map(u => `<option value="${esc(u)}" ${u === 'cups' ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select>
-                    <select name="inv_id" class="kms-input text-xs max-w-[160px]">
+                  <form id="form-add-rec-ing" data-rec-id="${esc(rec.id)}" class="p-3 rounded-xl border border-dashed border-[var(--line)] bg-black/[0.015] flex flex-wrap items-center gap-1.5 text-xs no-print">
+                    <input name="name" type="text" required placeholder="+ Add ingredient (e.g. Garlic powder)" class="kms-input flex-1 min-w-[150px] text-xs py-1.5" />
+                    <input name="qty" type="number" step="0.25" min="0.1" required placeholder="Qty" class="kms-input w-16 text-xs text-center py-1.5" />
+                    <select name="unit" class="kms-input text-xs py-1.5">${KITCHEN_UNITS.map(u => `<option value="${esc(u)}" ${u === 'cups' ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select>
+                    <select name="inv_id" class="kms-input text-xs py-1.5 max-w-[165px]">
                       <option value="">Stock link (opt.)</option>
                       ${state.items.map(x => `<option value="${x.id}">${esc(x.name)} (${esc(x.unit)})</option>`).join('')}
                     </select>
-                    <input name="stock_per_unit" type="number" step="0.5" min="0" placeholder="per stock unit" class="kms-input w-24 text-xs text-center" title="Recipe units per 1 stock unit" />
-                    <button type="submit" class="kms-btn-alt px-2.5 py-1 text-xs font-semibold">+ Add</button>
+                    <input name="stock_per_unit" type="number" step="0.5" min="0" placeholder="per stock unit" class="kms-input w-24 text-xs text-center py-1.5" title="Recipe units per 1 stock unit" />
+                    <button type="submit" class="kms-btn-navy px-3 py-1.5 text-xs font-bold">+ Add</button>
                   </form>
                 ` : ''}
-              </div>
-            `}
+              `}
+            </div>
 
+            <!-- PREPARATION DIRECTIONS -->
             ${(rec.directions || (rec.steps && rec.steps.length)) ? `
-              <div class="p-3 rounded-lg bg-black/5 text-xs space-y-1 print-keep">
-                <div class="font-bold uppercase opacity-65">Directions</div>
+              <div class="rounded-xl border border-[var(--line)] bg-black/[0.02] p-4 text-xs space-y-2.5 print-keep">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-[#1b365d]">Preparation &amp; Cooking Directions</div>
                 ${rec.steps && rec.steps.length
-                  ? `<ol class="list-decimal list-inside space-y-1 leading-relaxed">${rec.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>`
+                  ? `<ol class="space-y-2">${rec.steps.map((s, idx) => `
+                      <li class="flex items-start gap-2.5 leading-relaxed">
+                        <span class="w-5 h-5 rounded-full bg-[#1b365d] text-white inline-flex items-center justify-center text-[10px] font-black shrink-0 mt-0.5">${idx + 1}</span>
+                        <span class="flex-1">${esc(s)}</span>
+                      </li>
+                    `).join('')}</ol>`
                   : `<p class="whitespace-pre-line leading-relaxed">${esc(rec.directions)}</p>`}
               </div>
             ` : ''}
