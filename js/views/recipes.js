@@ -205,10 +205,10 @@ export function renderRecipes(main) {
                 <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#1b365d]">${isMgr ? 'Find or Add Recipes' : 'Find or Suggest a Recipe'}</h3>
                 <span class="text-[10px] font-bold opacity-60">Auto-links to pantry</span>
               </div>
-              <div class="grid grid-cols-3 p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800/80 border border-[var(--line)] text-[11px] font-bold">
-                <button type="button" data-rec-input-tab="search" class="py-1.5 px-2 rounded-md text-center whitespace-nowrap transition ${discoverTab === 'search' ? 'bg-[#1b365d] text-white shadow-sm' : 'text-slate-700 dark:text-slate-200 hover:bg-white/60'}">Find Online</button>
-                <button type="button" data-rec-input-tab="starters" class="py-1.5 px-2 rounded-md text-center whitespace-nowrap transition ${discoverTab === 'starters' ? 'bg-[#1b365d] text-white shadow-sm' : 'text-slate-700 dark:text-slate-200 hover:bg-white/60'}">Classics</button>
-                <button type="button" data-rec-input-tab="manual" class="py-1.5 px-2 rounded-md text-center whitespace-nowrap transition ${discoverTab === 'manual' ? 'bg-[#1b365d] text-white shadow-sm' : 'text-slate-700 dark:text-slate-200 hover:bg-white/60'}">${isMgr ? 'Write / Paste' : 'Suggest'}</button>
+              <div class="grid grid-cols-3 p-0.5 rounded-lg bg-slate-100  border border-[var(--line)] text-[11px] font-bold">
+                <button type="button" data-rec-input-tab="search" class="py-1.5 px-2 rounded-md text-center whitespace-nowrap transition ${discoverTab === 'search' ? 'bg-[#1b365d] text-white shadow-sm' : 'text-slate-700  hover:bg-white/60'}">Find Online</button>
+                <button type="button" data-rec-input-tab="starters" class="py-1.5 px-2 rounded-md text-center whitespace-nowrap transition ${discoverTab === 'starters' ? 'bg-[#1b365d] text-white shadow-sm' : 'text-slate-700  hover:bg-white/60'}">Classics</button>
+                <button type="button" data-rec-input-tab="manual" class="py-1.5 px-2 rounded-md text-center whitespace-nowrap transition ${discoverTab === 'manual' ? 'bg-[#1b365d] text-white shadow-sm' : 'text-slate-700  hover:bg-white/60'}">${isMgr ? 'Write / Paste' : 'Suggest'}</button>
               </div>
             </div>
 
@@ -374,10 +374,10 @@ export function renderRecipes(main) {
                   <div class="space-y-1.5 min-w-0">
                     <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
                       <span class="px-2 py-0.5 rounded-full bg-[#1b365d]/10 text-[#1b365d] uppercase tracking-wide">${esc(rec.category || 'Main Entree')}</span>
-                      <span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">Prep ${rec.prep_min || 20}m &bull; Cook ${rec.cook_min || 35}m (${totalMin}m total)</span>
+                      <span class="px-2 py-0.5 rounded-full bg-slate-100  text-slate-700 ">Prep ${rec.prep_min || 20}m &bull; Cook ${rec.cook_min || 35}m (${totalMin}m total)</span>
                       <span class="px-2 py-0.5 rounded-full ${linkedTotal === ingTotal && ingTotal > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">${linkedTotal}/${ingTotal} Pantry Linked</span>
                     </div>
-                    <h2 class="text-xl sm:text-2xl font-black tracking-tight text-[#1b365d] dark:text-white leading-tight">${esc(rec.name)}</h2>
+                    <h2 class="text-xl sm:text-2xl font-black tracking-tight text-[#1b365d]  leading-tight">${esc(rec.name)}</h2>
                     ${(rec.allergens || []).length ? `
                       <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
                         <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#b3122b]">Allergens:</span>
