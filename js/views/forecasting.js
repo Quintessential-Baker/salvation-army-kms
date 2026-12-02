@@ -307,7 +307,7 @@ export function renderForecasting(main) {
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-2">
           <div>
             <h3 class="text-sm font-extrabold text-[#1b365d]">Log or Update Service Attendance</h3>
-            <p class="text-xs text-slate-600">Pick a date and enter actual patrons served (or mark Closed). Upcoming planned portions update automatically.</p>
+            <p class="text-xs text-slate-600">Pick a date and enter Actual Served (or mark Closed). Upcoming planned portions update automatically.</p>
           </div>
           <div class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-700">
             <strong>${esc(dLabel(formDate))}:</strong> ${esc(getMealTitle(formMp))} &bull; Planned: <strong>${formPlannedDisplay}</strong> <button type="button" data-mp-closeout="${esc(formDate)}" class="ml-2 px-2.5 py-0.5 rounded bg-[#1b365d] hover:bg-[#14294a] text-white text-[11px] font-bold">Cooked Stock &amp; Leftovers</button>
@@ -329,7 +329,7 @@ export function renderForecasting(main) {
           </div>
 
           <div class="lg:col-span-2">
-            <label for="fc-v2-actual" class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-600 mb-1">Actual Patrons Served</label>
+            <label for="fc-v2-actual" class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-600 mb-1">Actual Served</label>
             <input id="fc-v2-actual" name="actual_served" type="number" min="0" max="500" step="1" value="${esc(formActualVal)}" ${formStatus === 'CLOSED' ? 'disabled' : 'required'} placeholder="${formStatus === 'CLOSED' ? '0 (Closed)' : 'e.g., 35'}" class="kms-input w-full text-xs font-extrabold py-2 ${formStatus === 'CLOSED' ? 'bg-slate-100 text-slate-400' : ''}" />
           </div>
 
@@ -347,16 +347,14 @@ export function renderForecasting(main) {
 
           <div class="lg:col-span-2">
             <button type="submit" class="w-full py-2 px-3 rounded-lg bg-[#b3122b] hover:bg-[#991b1b] text-white text-xs font-extrabold shadow">
-              ${formStatus === 'CLOSED' ? 'Save Closed Day' : 'Save & Recalculate'}
+              ${formStatus === 'CLOSED' ? 'Save Closed Day' : ''}
             </button>
           </div>
         </div>
 
         ${unloggedRecentDates.length ? `
         <div class="pt-2 border-t border-[var(--line)] flex flex-wrap items-center gap-1.5 text-xs">
-          <span class="font-bold text-amber-800">Unlogged days in past week (click to log):</span>
-          ${unloggedRecentDates.map(ds => `<button type="button" data-fc-edit-date="${esc(ds)}" class="px-2 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 font-bold text-[11px]">${esc(dLabel(ds))}</button>`).join('')}
-        </div>` : ''}
+          <span class="font-bold text-amber-800">` : ''}
       </form>` : ''}
 
       <!-- Main Visual Comparison Card: Planned vs Actual OR Upcoming Forecast -->
@@ -509,7 +507,7 @@ export function renderForecasting(main) {
         <div class="kms-card p-4 space-y-2.5 print-keep">
           <div class="border-b border-[var(--line)] pb-1.5">
             <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#1b365d]">Highest-Turnout Meals Logged</h3>
-            <p class="text-[11px] text-slate-500">Average actual patrons served per entrée across logged services.</p>
+            <p class="text-[11px] text-slate-500">Average Actual Served per entrée across logged services.</p>
           </div>
           <div class="space-y-2">
             ${topMeals.length ? topMeals.map(m => {
@@ -616,3 +614,36 @@ export function renderForecasting(main) {
     });
   }
 }
+
+
+// === HIDE_FORECAST_ATTENDANCE_ENTRY_FORM ===
+(function hideForecastAttendanceForm() {
+  if (window.__kmsForecastAttendanceHidden) return;
+  window.__kmsForecastAttendanceHidden = true;
+
+  function pruneAttendanceEntryBlocks() {
+    if (typeof state === 'undefined' || !state) return;
+    if (!['forecasting', 'forecast'].includes(String(state.activeTab || ''))) return;
+    const main = document.getElementById('app-main');
+    if (!main) return;
+
+    main.querySelectorAll('form').forEach(f => {
+      if (/actual patrons served|saves*&s*recalculate|service status/i.test(f.textContent || '')) {
+        const card = f.closest('.kms-card') || f;
+        card.remove();
+      }
+    });
+
+    main.querySelectorAll('div, p, span').forEach(el => {
+      if (/unlogged days in past week/i.test(el.textContent || '') && el.children.length <= 6) {
+        el.remove();
+      }
+    });
+  }
+
+  const mainEl = document.getElementById('app-main');
+  if (mainEl) {
+    new MutationObserver(pruneAttendanceEntryBlocks).observe(mainEl, { childList: true, subtree: true });
+  }
+  setTimeout(pruneAttendanceEntryBlocks, 120);
+})();
