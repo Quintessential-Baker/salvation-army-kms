@@ -22,7 +22,7 @@ window.getAlertConfig = window.getAlertConfig || function() { return Object.assi
 
 import { renderDashboard } from './views/dashboard.js?v=1796209132305';
 import { renderStock } from './views/stock.js';
-import { renderOrders } from './views/orders.js?v=1796209604193';
+import { renderOrders } from './views/orders.js?v=1796212636847';
 import { VENDOR_CATALOG, getCatalogMetaForItem, getEffectiveUnitPrice, committedAndNetAvailable } from './state.js';
 import { renderReceive, showDonationTaxReceiptModal } from './views/receive.js';
 import { renderMenu, showMenuPrintSuiteModal, showBulkMenuModal } from './views/menu.js?v=1796209132305';
@@ -7855,4 +7855,25 @@ document.addEventListener('click', (e) => {
   }
   setInterval(() => syncPageGuideBanner(false), 600);
   setTimeout(() => syncPageGuideBanner(true), 120);
+})();
+
+
+// === ADAPTIVE_PAR_MANUAL_LOCK ===
+(function wireAdaptiveParLock() {
+  if (window.__kmsAdaptiveParLockWired) return;
+  window.__kmsAdaptiveParLockWired = true;
+  document.addEventListener('change', (e) => {
+    const el = e.target;
+    if (!el || !el.dataset || !el.dataset.itemField) return;
+    const parts = String(el.dataset.itemField).split(':');
+    if (parts[1] !== 'par') return;
+    const item = (state.items || []).find(i => String(i.id) === String(parts[0]));
+    if (!item) return;
+    const raw = String(el.value || '').trim();
+    if (raw === '') {
+      item.par_locked = false;
+    } else {
+      item.par_locked = true;
+    }
+  }, true);
 })();

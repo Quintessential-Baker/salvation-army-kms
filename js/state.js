@@ -1332,6 +1332,107 @@ export function getDailyItemBurnRate(itemId, lookbackDays = 45) {
   return totalUsed / activeServiceDays;
 }
 
+// === ADAPTIVE_LEARNING_PAR_ENGINE ===
+export function getItemRecentUsageRate(itemId, lookbackDays = 30) {
+  const today = localDateStr();
+  const cutoff = addDays(today, -Math.max(7, Number(lookbackDays || 30)));
+  const txs = Array.isArray(state.transactions) ? state.transactions : [];
+  let totalUsed = 0;
+  let txCount = 0;
+
+  for (const t of txs) {
+    if (!t || String(t.item_id) !== String(itemId)) continue;
+    const tp = String(t.tx_type || '').toUpperCase();
+    // Only count real consumption (not waste/drops or receives)
+    if (!['USE', 'STORE_USE', 'SERVE', 'SERVED', 'DEDUCT', 'COOK', 'OUT'].includes(tp)) continue;
+    const ds = String(t.tx_date || t.created_at || '').slice(0, 10);
+    if (ds && ds < cutoff) continue;
+    const q = Math.abs(Number(t.qty || 0));
+    if (q > 0) {
+      totalUsed += q;
+      txCount++;
+    }
+  }
+
+  const dailyRate = totalUsed / Math.max(1, lookbackDays);
+  return {
+    totalUsed: Math.round(totalUsed * 100) / 100,
+    txCount,
+    dailyRate: Math.round(dailyRate * 1000) / 1000,
+    weeklyRate: Math.round(dailyRate * 7 * 100) / 100,
+    monthlyRate: Math.round(dailyRate * 30 * 100) / 100
+  };
+}
+
+export function computeAdaptivePar(item, windowDays = 7, precomputedMenuDemandMap = null) {
+  if (!item || item.discontinued) return { par: 0, menuNeed: 0, burnNeed: 0, mode: 'unused' };
+  const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+
+  // Respect explicit manager-locked par overrides
+  if (item.par_locked && Number(item.par || 0) >= 0) {
+    return {
+      par: round2(item.par),
+      menuNeed: precomputedMenuDemandMap ? round2(precomputedMenuDemandMap[item.id] || 0) : 0,
+      burnNeed: 0,
+      mode: 'locked'
+    };
+  }
+
+  let menuNeed = 0;
+  if (precomputedMenuDemandMap) {
+    menuNeed = round2(precomputedMenuDemandMap[item.id] || 0);
+  } else {
+    const today = localDateStr();
+    const days = serviceDaysBetween(today, addDays(today, windowDays === 1 ? 4 : windowDays));
+    const useDays = windowDays === 1 ? days.slice(0, 1) : days;
+    const dMap = demandForDays(useDays);
+    menuNeed = round2(dMap[item.id] || 0);
+  }
+
+  const usage = getItemRecentUsageRate(item.id, 30);
+  const meta = getCatalogMetaForItem(item);
+  const isPerishable = /produce|dairy|milk|deli|fresh|cooler/i.test((meta.cat || '') + ' ' + (item.location || ''));
+  const effBurnDays = (windowDays === 30 && isPerishable) ? 7 : windowDays;
+  const burnNeed = round2(usage.dailyRate * effBurnDays);
+
+  // If neither scheduled on upcoming menus nor used in the last 30 days, adaptive par is 0 (do NOT suggest ordering!)
+  if (menuNeed <= 0 && burnNeed <= 0) {
+    return { par: 0, menuNeed: 0, burnNeed: 0, mode: 'adaptive-idle' };
+  }
+
+  // Active item: cover the higher of upcoming menu demand or recent burn rate, plus a light 10% buffer when active
+  const baseNeed = Math.max(menuNeed, burnNeed);
+  const adaptiveTarget = round2(baseNeed * 1.1);
+  return {
+    par: adaptiveTarget,
+    menuNeed,
+    burnNeed,
+    mode: menuNeed > 0 && burnNeed > 0 ? 'menu+usage' : (menuNeed > 0 ? 'menu' : 'usage')
+  };
+}
+
+export function syncAdaptivePars(windowDays = 7) {
+  if (!Array.isArray(state.items)) return 0;
+  const today = localDateStr();
+  const days = serviceDaysBetween(today, addDays(today, windowDays === 1 ? 4 : windowDays));
+  const useDays = windowDays === 1 ? days.slice(0, 1) : days;
+  const menuDemandMap = demandForDays(useDays);
+  let updated = 0;
+
+  state.items.forEach(item => {
+    if (!item || item.discontinued || item.par_locked) return;
+    const res = computeAdaptivePar(item, windowDays, menuDemandMap);
+    if (Number(item.par || 0) !== res.par) {
+      item.par = res.par;
+      item._parMode = res.mode;
+      updated++;
+    } else {
+      item._parMode = res.mode;
+    }
+  });
+  return updated;
+}
+
 export function computeAccurateOrderSuggestions(hz = 7) {
   const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
   const today = localDateStr();
@@ -1345,41 +1446,53 @@ export function computeAccurateOrderSuggestions(hz = 7) {
   });
   const menuDemandMap = demandForDays(plannedDays);
 
-  return (state.items || []).filter(x => !x.discontinued).map(x => {
+  return (state.items || []).filter(x => x && !x.discontinued).map(x => {
     const meta = getCatalogMetaForItem(x);
+    const adaptive = computeAdaptivePar(x, hz, menuDemandMap);
     const menuNeed = round2(menuDemandMap[x.id] || 0);
-    const basePar = round2(x.par || 0);
-    const parFloor = hz === 1 ? round2(basePar * 0.25) : basePar;
-
-    // Exact .00 hundredth requirement: Scheduled Menu BOM + Par Floor
-    const totalRequirement = round2(menuNeed + parFloor);
+    const burnNeed = round2(adaptive.burnNeed || 0);
     const onHand = round2(x.on_hand || 0);
     const inTransit = round2(onOrderQty(x.id) || 0);
-    const deficit = round2(totalRequirement - (onHand + inTransit));
+    const available = round2(onHand + inTransit);
 
-    if (deficit <= 0) return null;
+    // Target requirement:
+    // - If manager locked a manual par, cover max(menuNeed, lockedPar)
+    // - Otherwise, cover actual upcoming menuNeed + verified recent burnNeed (0 if unused & unscheduled!)
+    const requiredTotal = x.par_locked
+      ? round2(Math.max(menuNeed, Number(x.par || 0)))
+      : round2(Math.max(menuNeed, burnNeed));
 
-    // Only suggest when deficit reaches at least 1 whole catalog case/pack unit
-    const packQty = round2(meta.packQty || 1) || 1;
-    const wholeCaseUnits = Math.floor((deficit + 1e-6) / packQty);
-    if (wholeCaseUnits < 1) return null;
+    // Never suggest ordering if nothing is needed for upcoming menus or recent burn
+    if (requiredTotal <= 0) return null;
+
+    const deficit = round2(requiredTotal - available);
+    if (deficit <= 0.01) return null;
+
+    const packQty = Math.max(1, Number(meta.packQty || 1));
+    const orderQty = Math.max(1, Math.ceil(deficit / packQty));
+    const unitPrice = Number(meta.casePrice || meta.unitPrice || x.unit_price || 0);
+    const reason = x.par_locked
+      ? 'Manual Par'
+      : (menuNeed > 0 && burnNeed > 0 ? 'Menu + Usage' : (menuNeed > 0 ? 'Planned Menu' : '30d Usage Burn'));
 
     return {
       itemId: x.id,
-      sku: meta.sku,
-      cat: meta.cat,
-      vendor: meta.vendor,
+      sku: meta.sku || x.sku || 'STK',
+      cat: meta.cat || x.location || 'General',
+      vendor: meta.vendor || (/milk|lemonade|tea|yogurt|butter/i.test(x.name || '') ? 'Marberger Dairy' : 'Jordan Banana'),
       name: x.name,
       onHand,
       inTransit,
       committed: menuNeed,
-      parTarget: parFloor,
+      burnNeed,
+      parTarget: requiredTotal,
       deficit,
-      baseUnit: meta.baseUnit,
-      orderQty: wholeCaseUnits,
-      unit: meta.orderUnit,
+      reason,
+      baseUnit: meta.baseUnit || x.unit || 'ea',
+      orderQty,
+      unit: meta.orderUnit || x.unit || 'cs',
       packQty,
-      unitPrice: meta.casePrice || meta.unitPrice
+      unitPrice
     };
   }).filter(Boolean);
 }
@@ -1787,6 +1900,7 @@ export const DECEMBER_STANDARD_RECIPES = [
 ];
 
 export function sanitizeLoadedState() {
+  try { syncAdaptivePars(7); } catch (_) {}
   // A. Deduplicate menuPlan by service_date (prefer explicit mp-dec-* / SERVED / non-generic entries)
   if (Array.isArray(state.menuPlan)) {
     const byDate = new Map();

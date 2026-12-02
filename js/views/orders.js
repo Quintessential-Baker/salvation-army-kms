@@ -1,6 +1,6 @@
 // js/views/orders.js — Section 3: Weekly & Monthly Menu-Driven Ordering Pipeline
 import { localDateStr, addDays, serviceDaysBetween, esc } from '../utils.js';
-import { state, getActiveUser, isMgmtOrHigher, isStaffOrHigher, normalizeRole, VENDOR_CATALOG, getCatalogMetaForItem, committedAndNetAvailable, computeAccurateOrderSuggestions } from '../state.js';
+import { state, getActiveUser, isMgmtOrHigher, isStaffOrHigher, normalizeRole, VENDOR_CATALOG, getCatalogMetaForItem, committedAndNetAvailable, computeAccurateOrderSuggestions, syncAdaptivePars } from '../state.js';
 
 export function renderOrders(main) {
   const hz = Number(state._orderHorizon || 7);
@@ -11,6 +11,7 @@ export function renderOrders(main) {
   const isMgr = isMgmtOrHigher(me);
   const canEditReq = isStaffOrHigher(me);
   const approvers = (state.users || []).filter(u => u.active !== false && ['ADMIN', 'MANAGER'].includes(normalizeRole(u.role)));
+  try { syncAdaptivePars(hz); } catch (_) {}
   const suggestions = computeAccurateOrderSuggestions(hz).filter(s => vFilter === 'ALL' || s.vendor === vFilter);
 
   const jbCount = suggestions.filter(s => s.vendor === 'Jordan Banana').length;
@@ -118,7 +119,7 @@ export function renderOrders(main) {
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 class="text-sm font-black text-[#1b365d]">Suggested Order Items (${suggestions.length})</h3>
-            <p class="text-[11px] opacity-75">Based on ${hz === 30 ? '30-day' : (hz === 7 ? '7-day' : 'next-day')} planned meals, par levels, current stock, and items already on order.</p>
+            <p class="text-[11px] opacity-75">Adaptive learning: only suggests items needed for upcoming ${hz === 30 ? '30-day' : (hz === 7 ? '7-day' : 'next-day')} menus or verified 30-day kitchen usage (unused items are excluded).</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 no-print">
             ${jbCount > 0 ? `<button type="button" id="btn-req-all-jb" class="kms-btn-primary px-3 py-1.5 text-xs font-extrabold">+ Request All Jordan Banana (${jbCount})</button>` : ''}
@@ -150,7 +151,7 @@ export function renderOrders(main) {
                       <td class="py-2 px-3 text-[11px] opacity-85 whitespace-nowrap">
                         On Hand: <strong>${sg.onHand}</strong>${sg.inTransit ? ` <span class="text-emerald-700 font-bold">(+${sg.inTransit} ord)</span>` : ''}
                         &bull; Menu: <strong>${Number(sg.committed || 0).toFixed(2).replace(/\.00$/, '')}</strong>
-                        &bull; Par: <strong>${sg.parTarget} ${esc(sg.baseUnit || '')}</strong>
+                        &bull; Adaptive Target: <strong>${sg.parTarget} ${esc(sg.baseUnit || '')}</strong>${sg.reason ? ` <span class="ml-1 px-1.5 py-0.5 rounded bg-[#1b365d]/10 text-[#1b365d] text-[10px] font-bold">${esc(sg.reason)}</span>` : ''}
                       </td>
                       <td class="py-2 px-3 text-right whitespace-nowrap font-bold">
                         ${sg.orderQty} ${esc(sg.unit || '')}${isMgr && Number(sg.unitPrice || 0) > 0 ? ` <span class="font-normal opacity-75">($${(Number(sg.orderQty || 0) * Number(sg.unitPrice || 0)).toFixed(2)})</span>` : ''}
