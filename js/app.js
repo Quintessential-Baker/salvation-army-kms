@@ -1,3 +1,4 @@
+import { initSmartMenuPanelHooks } from './menu_suggestions.js?v=1796212917839';
 import { renderEodCloseout } from './views/eod_closeout.js?v=1796209713729';
 import { showServiceCloseoutModal } from './service_closeout.js?v=1796183671151';
 import {localDateStr, closeModal, LOCATIONS, TEMP_CHECKS, CLEANING_TASKS, STOCK_UNITS, normStockUnit, cleanItemName, addDays, dLabel, parseFlexibleDate, nowStamp, uid, esc, normUnit, formatKitchenFraction, formatKitchenAmt, isAnnouncementActiveToday, showToast, openModal, askConfirm, SHELF_PRESETS, normalizeInventoryItem, serviceDaysBetween, allMonTueWedFriBetween } from './utils.js';
@@ -7877,3 +7878,6 @@ document.addEventListener('click', (e) => {
     }
   }, true);
 })();
+
+// === SMART_MENU_SUGGESTIONS_BOOT ===
+try { initSmartMenuPanelHooks(render, showToast); } catch (e) { console.warn('[KMS] Smart Menu Engine init:', e); }
