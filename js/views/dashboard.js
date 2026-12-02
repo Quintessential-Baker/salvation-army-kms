@@ -46,7 +46,7 @@ export function renderDashboard(main) {
       </div>
     
       <div class="kms-card p-4 no-print">
-        <div class="text-xs font-extrabold uppercase tracking-wider text-[#1b365d] mb-2">Quick Shift Actions</div>
+        
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
           <button type="button" data-tab="stock" class="kms-btn-navy px-3 py-2 text-center justify-center w-full text-xs font-bold text-xs sm:text-sm">Count / Update Stock</button>
           ${isStaffOrHigher(u) ? `<button type="button" data-tab="receive" class="kms-btn-ok px-3 py-2 text-center justify-center w-full text-xs font-bold text-xs sm:text-sm">PO Check-In &amp; Donations</button>` : ''}
