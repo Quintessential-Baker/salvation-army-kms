@@ -368,9 +368,8 @@ export function render() {
     case 'safety': renderSafety(main); break;
     case 'storage': renderStorage(main); break;
     case 'checklists': renderChecklists(main); break;
-    case 'forecasting': renderForecasting(main);
-    case 'eod': renderEodCloseout(main); break; break;
-    case 'records': renderRecords(main); break;
+    case 'forecasting': renderForecasting(main); break;
+    case 'eod': renderEodCloseout(main); break;case 'records': renderRecords(main); break;
     case 'report': renderReport(main); break;
     case 'users': renderUsers(main); break;
     case 'help': renderHelp(main); break;
