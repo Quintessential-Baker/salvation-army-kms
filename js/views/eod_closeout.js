@@ -168,6 +168,7 @@ export function renderEodCloseout(main) {
           </label>
           <div class="sm:col-span-2">
             <button type="submit" class="kms-btn-navy w-full py-1.5 text-xs font-extrabold">Log &amp; Deduct</button>
+            <button type="button" id="btn-eod-no-waste" class="kms-btn-alt px-3 py-1.5 text-xs font-bold">No Waste Today</button>
           </div>
         </div>
       </form>` : ''}

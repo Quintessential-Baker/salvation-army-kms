@@ -1,5 +1,5 @@
 import { renderSmartMenuView, initSmartMenuPanelHooks } from './menu_suggestions.js?v=1796213286051';
-import { renderEodCloseout } from './views/eod_closeout.js?v=1796209713729';
+import { renderEodCloseout } from './views/eod_closeout.js?v=1796258067667';
 import { showServiceCloseoutModal } from './service_closeout.js?v=1796183671151';
 import {localDateStr, closeModal, LOCATIONS, TEMP_CHECKS, CLEANING_TASKS, STOCK_UNITS, normStockUnit, cleanItemName, addDays, dLabel, parseFlexibleDate, nowStamp, uid, esc, normUnit, formatKitchenFraction, formatKitchenAmt, isAnnouncementActiveToday, showToast, openModal, askConfirm, SHELF_PRESETS, normalizeInventoryItem, serviceDaysBetween, allMonTueWedFriBetween } from './utils.js';
 // js/app.js?v=1796053455283'./utils.js';
@@ -7991,6 +7991,101 @@ try { initSmartMenuPanelHooks(render, showToast); } catch (e) { console.warn('[K
         if (typeof render === "function") render();
         if (typeof showToast === "function") showToast(inBlindAudit ? "Living Stock cannot be edited directly during Blind Inventory—reconcile the audit sheet instead." : "Living Stock is read-only unless unlocked by a Manager.", "warn");
       }
+    }
+  }, true);
+})();
+
+// === DIRECT_EOD_BUTTON_REPAIR ===
+(function repairAllEodButtons() {
+  if (window.__kmsDirectEodButtonsRepaired) return;
+  window.__kmsDirectEodButtonsRepaired = true;
+
+  function navigateEodTab(tabName) {
+    if (typeof state === "undefined" || !state) return;
+    state.activeTab = tabName;
+    try { state.subTab = tabName; } catch (_) {}
+    if (typeof saveState === "function") { try { saveState(); } catch (_) {} }
+    if (typeof render === "function") render();
+  }
+
+  function recordEodSignoff(lockScreen) {
+    if (typeof state === "undefined" || !state) return;
+    const todayStr = typeof localDateStr === "function" ? localDateStr() : new Date().toISOString().slice(0, 10);
+    const who = (typeof getActiveUser === "function" && getActiveUser() && getActiveUser().name) || "Staff";
+    const timeStr = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    state.safetyLogs = state.safetyLogs && typeof state.safetyLogs === "object" ? state.safetyLogs : {};
+    const cur = state.safetyLogs[todayStr] || { log_date: todayStr, temps: {}, cleaning: {} };
+    state.safetyLogs[todayStr] = {
+      ...cur,
+      log_date: todayStr,
+      eod_no_waste: Boolean(cur.eod_no_waste),
+      eod_signed_off: true,
+      eod_signed_by: who,
+      eod_signed_at: timeStr
+    };
+    if (typeof logActivity === "function") {
+      try { logActivity("EOD CLOSEOUT", "Signed off EOD Closeout for " + todayStr + " by " + who); } catch (_) {}
+    }
+    if (typeof saveState === "function") { try { saveState(); } catch (_) {} }
+    if (lockScreen) {
+      state.isLocked = true;
+    }
+    if (typeof render === "function") render();
+    if (typeof showToast === "function") {
+      showToast(lockScreen ? "EOD Closeout signed off — screen locked." : "EOD Closeout signed off for " + todayStr + "!");
+    }
+  }
+
+  window.addEventListener("click", (e) => {
+    const t = e.target;
+    if (!t || !t.closest) return;
+
+    if (t.closest("#btn-eod-go-safety") || /open temps/i.test((t.closest("button") && t.closest("button").textContent) || "")) {
+      e.preventDefault();
+      e.stopPropagation();
+      navigateEodTab("safety");
+      return;
+    }
+
+    if (t.closest("#btn-eod-go-storage") || /open storage log/i.test((t.closest("button") && t.closest("button").textContent) || "")) {
+      e.preventDefault();
+      e.stopPropagation();
+      navigateEodTab("storage");
+      return;
+    }
+
+    if (t.closest("#btn-eod-go-checklists") || /weekly\s*\/\s*monthly checklists/i.test((t.closest("button") && t.closest("button").textContent) || "")) {
+      e.preventDefault();
+      e.stopPropagation();
+      navigateEodTab("checklists");
+      return;
+    }
+
+    if (t.closest("#btn-eod-no-waste")) {
+      e.preventDefault();
+      e.stopPropagation();
+      const todayStr = typeof localDateStr === "function" ? localDateStr() : new Date().toISOString().slice(0, 10);
+      state.safetyLogs = state.safetyLogs && typeof state.safetyLogs === "object" ? state.safetyLogs : {};
+      const cur = state.safetyLogs[todayStr] || { log_date: todayStr, temps: {}, cleaning: {} };
+      state.safetyLogs[todayStr] = { ...cur, log_date: todayStr, eod_no_waste: true };
+      if (typeof logActivity === "function") { try { logActivity("EOD WASTE", "Marked No Waste Today for " + todayStr); } catch (_) {} }
+      if (typeof saveState === "function") { try { saveState(); } catch (_) {} }
+      if (typeof render === "function") render();
+      if (typeof showToast === "function") showToast("Recorded No Waste Today — ready for sign-off.");
+      return;
+    }
+
+    if (t.closest("#btn-eod-signoff") || /sign off eod closeout/i.test((t.closest("button") && t.closest("button").textContent) || "")) {
+      e.preventDefault();
+      e.stopPropagation();
+      recordEodSignoff(false);
+      return;
+    }
+
+    if (t.closest("#btn-eod-signoff-lock") || /sign off\s*&\s*lock screen/i.test((t.closest("button") && t.closest("button").textContent) || "")) {
+      e.preventDefault();
+      e.stopPropagation();
+      recordEodSignoff(true);
     }
   }, true);
 })();
