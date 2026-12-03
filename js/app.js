@@ -35,7 +35,7 @@ import { renderChecklists } from './views/checklists.js';
 import { renderForecasting, destroyForecastChart } from './views/forecasting.js?v=1796218384660';
 import { renderRecords } from './views/records.js?v=1796209132305';
 import { renderReport } from './views/report.js?v=1796112302816';
-import { renderUsers } from './views/users.js';
+import { renderUsers } from './views/users.js?v=1796256347370';
 import {
   renderHelp, renderPageGuideBanner, tourState, getRoleTourSteps,
   lastDiagnosticReport, runSystemDiagnostics, showDiagnosticModal,
@@ -4548,6 +4548,14 @@ if (!window.__smartAlertDispatcherReady) {
   window.__smartAlertDispatcherReady = true;
 
   const getLeadershipRecipients = () => {
+    const cfg = typeof getAlertConfig === 'function' ? getAlertConfig() : {};
+    const customList = String(cfg.testRecipients || '')
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean);
+    if (customList.length) {
+      return customList.map((email, idx) => ({ id: 'custom-' + idx, name: email, email }));
+    }
     return (state.users || []).filter(u =>
       u && u.active !== false &&
       ['ADMIN', 'MANAGER'].includes(normalizeRole(u.role)) &&
@@ -4556,6 +4564,8 @@ if (!window.__smartAlertDispatcherReady) {
   };
 
   window.dispatchSmartAlerts = async (forceDigest = false) => {
+    const cfgCheck = typeof getAlertConfig === 'function' ? getAlertConfig() : {};
+    if (!forceDigest && !cfgCheck.autoSendEnabled) return;
     const today = localDateStr();
     const recipients = getLeadershipRecipients();
     state.sentAlertKeys = state.sentAlertKeys || {};
@@ -4623,6 +4633,8 @@ if (!window.__smartAlertDispatcherReady) {
       cfg.weeklyDigestEnabled = fd.get('weeklyDigestEnabled') === 'on';
       cfg.urgentHaccpEnabled = fd.get('urgentHaccpEnabled') === 'on';
       cfg.urgent86Enabled = fd.get('urgent86Enabled') === 'on';
+      cfg.autoSendEnabled = fd.get('autoSendEnabled') === 'on';
+      cfg.testRecipients = String(fd.get('testRecipients') || '').trim();
       cfg.chronicMissThreshold = Math.max(2, Number(fd.get('chronicMissThreshold')) || 2);
       logActivity('ALERT SETTINGS', `Updated Smart Digest & Escalation rules (Chronic threshold: ${cfg.chronicMissThreshold} days)`);
       saveState();

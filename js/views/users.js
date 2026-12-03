@@ -112,6 +112,10 @@ export function renderUsers(main) {
                 <span><strong>Chronic Miss Limit</strong><br/><span class="text-[11px] opacity-70">Consecutive missed days</span></span>
                 <input type="number" name="chronicMissThreshold" min="2" max="10" value="${cfg.chronicMissThreshold || 2}" class="kms-input w-14 text-center font-bold text-xs" />
               </div>
+              <div class="sm:col-span-2 lg:col-span-4">
+                <label class="block text-[11px] font-bold mb-1">Custom Recipients for Manual / Test Sends (comma-separated emails; leave blank to use active Admin/Manager roster emails)</label>
+                <input type="text" name="testRecipients" value="${esc(cfg.testRecipients || '')}" placeholder="e.g. amy.tebay@use.salvationarmy.org" class="kms-input w-full text-xs" />
+              </div>
               <div class="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center justify-between gap-2 pt-1">
                 <span class="text-[11px] opacity-75">Leadership Recipients: <strong>${mgrEmails.length ? esc(mgrEmails.join(', ')) : 'Add Manager/Admin emails in Team Roster below'}</strong> &bull; Active Triggers Today: <strong>${activeTriggers.length}</strong></span>
                 <button type="submit" class="kms-btn-ok px-3.5 py-1.5 text-xs font-bold">Save Notification Rules</button>

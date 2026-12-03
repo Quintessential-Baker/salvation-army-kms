@@ -1539,11 +1539,13 @@ export function computeAccurateOrderSuggestions(hz = 7) {
 // === SMART WEEKLY DIGEST + URGENT / CHRONIC ESCALATION ENGINE ===
 export function getAlertConfig() {
   state.alertConfig = Object.assign({
+    autoSendEnabled: false,
+    testRecipients: '',
     weeklyDigestEnabled: true,
-    digestDay: 5, // Friday
+    digestDay: 5,
     urgentHaccpEnabled: true,
     urgent86Enabled: true,
-    chronicMissThreshold: 2, // Escalate after 2 consecutive missed service days
+    chronicMissThreshold: 2,
     thirdFridayReminderEnabled: true
   }, state.alertConfig || {});
   return state.alertConfig;
