@@ -4,17 +4,15 @@ import { state, getActiveUser, isStaffOrHigher, dedupeMenuPlanEntries } from '..
 
 export function renderEodCloseout(main) {
   const today = localDateStr();
-  const canEdit = typeof isStaffOrHigher === 'function' ? isStaffOrHigher() : true;
+  const canEdit = typeof isStaffOrHigher === 'function' ? Boolean(isStaffOrHigher()) : true;
   const user = typeof getActiveUser === 'function' ? getActiveUser() : null;
   const staffName = (user && user.name) || 'Staff';
 
-  const menuPlan = dedupeMenuPlanEntries(Array.isArray(state.menuPlan) ? state.menuPlan : []);
+  const menuPlan = typeof dedupeMenuPlanEntries === 'function' ? dedupeMenuPlanEntries(Array.isArray(state.menuPlan) ? state.menuPlan : []) : (Array.isArray(state.menuPlan) ? state.menuPlan : []);
   const recipes = Array.isArray(state.recipes) ? state.recipes : [];
-  const todayMp = menuPlan.find(m => m.service_date === today) || null;
-  const todayRec = todayMp && todayMp.recipe_id ? recipes.find(r => r.id === todayMp.recipe_id) : null;
-  const mealTitle = todayRec
-    ? todayRec.name
-    : ((todayMp && todayMp.custom_title) || (todayMp && todayMp.status === 'CLOSED' ? 'Closed — No Service' : 'Daily Hot Lunch'));
+  const todayMp = menuPlan.find(m => m && m.service_date === today) || null;
+  const todayRec = todayMp && todayMp.recipe_id ? recipes.find(r => r && r.id === todayMp.recipe_id) : null;
+  const mealTitle = todayRec ? todayRec.name : ((todayMp && todayMp.custom_title) || (todayMp && todayMp.status === 'CLOSED' ? 'Closed — No Service' : 'Daily Hot Lunch'));
 
   const closeMeta = (todayMp && todayMp.prep_checked_items && todayMp.prep_checked_items._closeout) || null;
   const serviceClosedOut = Boolean(closeMeta || (todayMp && (todayMp.status === 'SERVED' || todayMp.status === 'CLOSED')));
@@ -33,15 +31,24 @@ export function renderEodCloseout(main) {
   const dailyTasks = (state.checklists || []).filter(c => c && c.freq === 'daily');
   const doneTasks = dailyTasks.filter(c => Boolean(c.done)).length;
   const sanitationComplete = dailyTasks.length > 0 ? doneTasks >= dailyTasks.length : true;
-
   const eodSignedOff = Boolean(todayLog.eod_signed_off);
-
   const checksDone = [serviceClosedOut, tempsComplete, storageClear, sanitationComplete, eodSignedOff].filter(Boolean).length;
   const activeItems = (state.items || []).filter(i => i && !i.discontinued);
 
+  const closeMetaSummary = closeMeta
+    ? 'Cooked ' + closeMeta.cooked_portions + ' &bull; Served ' + closeMeta.served_portions + ' &bull; ' + closeMeta.leftover_portions + ' Left'
+    : (todayMp && todayMp.served_portions != null ? 'Served ' + todayMp.served_portions : 'Close out lunch below');
+
+  const step1Detail = closeMeta
+    ? 'Recorded: <strong>' + closeMeta.cooked_portions + '</strong> cooked, <strong>' + closeMeta.served_portions + '</strong> served, <strong>' + closeMeta.leftover_portions + '</strong> leftover portion(s).'
+    : 'Enter portions cooked and patrons served to deduct raw stock, Day-Dot leftovers, and update forecasts.';
+
+  const signoffDetail = eodSignedOff
+    ? '<span class="font-extrabold text-emerald-700">&#10003; Closeout recorded by ' + esc(todayLog.eod_signed_by || staffName) + '</span>' + (todayLog.eod_signed_at ? ' at ' + esc(todayLog.eod_signed_at) : '') + (todayLog.eod_auto_closed ? ' (Automatic 2:00 AM Closeout)' : (todayLog.eod_had_undone ? ' (Includes items signed off as Not Done)' : '')) + '.'
+    : 'Signing off as <strong>' + esc(staffName) + '</strong> stamps today\'s EOD log (unfinished items are recorded as <strong>Not Done</strong>). Auto-closeout runs daily at <strong>2:00 AM</strong>.';
+
   main.innerHTML = `
     <div id="kms-eod-hub-root" class="space-y-4">
-      <!-- Branded Salvation Army EOD Hero Banner -->
       <div class="rounded-xl border-2 border-[#1b365d] overflow-hidden shadow-sm">
         <div class="sa-hero-banner px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
@@ -49,7 +56,7 @@ export function renderEodCloseout(main) {
             <div class="min-w-0">
               <div class="text-[10px] font-bold uppercase tracking-widest text-amber-300">The Salvation Army &bull; Butler, PA &bull; End-of-Day Closeout</div>
               <h2 class="text-base sm:text-lg font-black tracking-tight leading-tight">EOD Closeout &amp; Final Shift Checks &mdash; ${esc(dLabel(today))}</h2>
-              <div class="text-xs text-white/85 mt-0.5">Complete all 5 steps in order after lunch and before 2:30 PM lock-up.</div>
+              <div class="text-xs text-white/85 mt-0.5">Complete steps after lunch and before 2:30 PM lock-up; auto-closes daily at 2:00 AM.</div>
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2 no-print">
@@ -59,88 +66,81 @@ export function renderEodCloseout(main) {
         </div>
       </div>
 
-      <!-- 4-Card Live EOD Status Strip -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div class="kms-card p-3.5 border-t-4 ${serviceClosedOut ? 'border-t-emerald-600' : 'border-t-[#b3122b]'}">
           <div class="text-[10px] font-extrabold uppercase tracking-wider opacity-70">1. Service &amp; Stock</div>
-          <div class="text-base font-black ${serviceClosedOut ? 'text-emerald-700' : 'text-[#b3122b]'} mt-0.5">${serviceClosedOut ? '✓ Logged' : 'Pending'}</div>
-          <div class="text-[11px] opacity-75 mt-0.5">${closeMeta ? `Cooked ${closeMeta.cooked_portions} &bull; Served ${closeMeta.served_portions} &bull; ${closeMeta.leftover_portions} Left` : (todayMp && todayMp.served_portions != null ? `Served ${todayMp.served_portions}` : 'Close out lunch below')}</div>
+          <div class="text-base font-black ${serviceClosedOut ? 'text-emerald-700' : 'text-[#b3122b]'} mt-0.5">${serviceClosedOut ? '&#10003; Logged' : 'Pending'}</div>
+          <div class="text-[11px] opacity-75 mt-0.5">${closeMetaSummary}</div>
         </div>
-
         <div class="kms-card p-3.5 border-t-4 ${tempsComplete ? 'border-t-emerald-600' : 'border-t-amber-500'}">
           <div class="text-[10px] font-extrabold uppercase tracking-wider opacity-70">2. Temps &amp; Cooling</div>
           <div class="text-base font-black ${tempsComplete ? 'text-emerald-700' : 'text-amber-700'} mt-0.5">${tempsDone} / ${totalTemps} <span class="text-xs font-bold opacity-70">logged</span></div>
           <div class="text-[11px] opacity-75 mt-0.5">${tempsComplete ? 'All checks recorded' : 'Verify cooler/hot hold &amp; cooling'}</div>
         </div>
-
         <div class="kms-card p-3.5 border-t-4 ${storageClear ? 'border-t-emerald-600' : 'border-t-[#b3122b]'}">
           <div class="text-[10px] font-extrabold uppercase tracking-wider opacity-70">3. Storage &amp; Day-Dots</div>
           <div class="text-base font-black text-[#1b365d] mt-0.5">${activeTags.length} Active <span class="text-xs font-bold ${expiredTags.length ? 'text-[#b3122b]' : 'opacity-65'}">(${expiredTags.length} exp)</span></div>
-          <div class="text-[11px] opacity-75 mt-0.5">${urgentTags.length ? `${urgentTags.length} use today/tomorrow` : 'No expired containers'}</div>
+          <div class="text-[11px] opacity-75 mt-0.5">${urgentTags.length ? urgentTags.length + ' use today/tomorrow' : 'No expired containers'}</div>
         </div>
-
         <div class="kms-card p-3.5 border-t-4 ${eodSignedOff ? 'border-t-emerald-600' : 'border-t-amber-500'}">
           <div class="text-[10px] font-extrabold uppercase tracking-wider opacity-70">5. Sanitation &amp; Sign-Off</div>
-          <div class="text-base font-black ${eodSignedOff ? 'text-emerald-700' : 'text-amber-700'} mt-0.5">${eodSignedOff ? '✓ Signed Off' : `${doneTasks}/${dailyTasks.length} Tasks`}</div>
-          <div class="text-[11px] opacity-75 mt-0.5 truncate">${eodSignedOff ? `By ${esc(todayLog.eod_signed_by || staffName)}${todayLog.eod_signed_at ? ` at ${esc(todayLog.eod_signed_at)}` : ''}` : 'Complete before 2:30 PM'}</div>
+          <div class="text-base font-black ${eodSignedOff ? 'text-emerald-700' : 'text-amber-700'} mt-0.5">${eodSignedOff ? '&#10003; Signed Off' : doneTasks + '/' + dailyTasks.length + ' Tasks'}</div>
+          <div class="text-[11px] opacity-75 mt-0.5 truncate">${eodSignedOff ? esc(todayLog.eod_signed_by || staffName) + (todayLog.eod_signed_at ? ' &bull; ' + esc(todayLog.eod_signed_at) : '') : 'Complete before 2:30 PM'}</div>
         </div>
       </div>
 
-      <!-- STEP 1: After-Lunch Service Closeout -->
       <div class="kms-card p-4 flex flex-wrap items-center justify-between gap-3 border-l-4 ${serviceClosedOut ? 'border-l-emerald-600' : 'border-l-[#b3122b]'}">
         <div class="space-y-0.5 min-w-0">
           <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#1b365d]">Step 1 &bull; Cooked Stock Deduction, Leftovers &amp; Attendance</div>
           <div class="text-sm font-black">${esc(mealTitle)}</div>
-          <div class="text-xs opacity-75">
-            ${closeMeta
-              ? `Recorded: <strong>${closeMeta.cooked_portions}</strong> cooked, <strong>${closeMeta.served_portions}</strong> served, <strong>${closeMeta.leftover_portions}</strong> leftover portion(s).`
-              : 'Enter portions cooked and patrons served to deduct raw stock, Day-Dot leftovers, and update forecasts.'}
-          </div>
+          <div class="text-xs opacity-75">${step1Detail}</div>
         </div>
-        ${canEdit ? `
-        <button type="button" data-mp-closeout="${esc(today)}" class="px-4 py-2 rounded-lg ${serviceClosedOut ? 'kms-btn-alt' : 'kms-btn-primary shadow'} text-xs font-extrabold no-print shrink-0">
-          ${serviceClosedOut ? 'Review / Update Closeout ✓' : 'Open Closeout: Stock & Leftovers'}
-        </button>` : ''}
+        ${canEdit ? `<button type="button" data-mp-closeout="${esc(today)}" class="px-4 py-2 rounded-lg ${serviceClosedOut ? 'kms-btn-alt' : 'kms-btn-primary shadow'} text-xs font-extrabold no-print shrink-0">${serviceClosedOut ? 'Review / Update Closeout &#10003;' : 'Open Closeout: Stock & Leftovers'}</button>` : ''}
       </div>
 
-      <!-- STEP 2 & STEP 3 Side-by-Side -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <!-- STEP 2: Daily Temps & Cooling -->
         <div class="kms-card p-4 flex flex-col justify-between gap-3 border-l-4 ${tempsComplete ? 'border-l-emerald-600' : 'border-l-amber-500'}">
           <div>
             <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#1b365d]">Step 2 &bull; Daily Temps &amp; 2-Stage Cooling</div>
-            <div class="text-xs opacity-80 mt-1">
-              <strong>${tempsDone} of ${totalTemps}</strong> temperature checks logged today. Verify hot leftovers cool <strong>135&deg;F &rarr; 70&deg;F (2h)</strong> and <strong>&le;41&deg;F (6h total)</strong>.
-            </div>
+            <div class="text-xs opacity-80 mt-1"><strong>${tempsDone} of ${totalTemps}</strong> temperature checks logged today. Verify hot leftovers cool <strong>135&deg;F &rarr; 70&deg;F (2h)</strong> and <strong>&le;41&deg;F (6h total)</strong>.</div>
           </div>
           <div class="flex items-center justify-between gap-2 no-print">
             <span class="tag ${tempsComplete ? 'tag-OK' : 'tag-LOW'}">${tempsComplete ? 'Temps Complete' : 'Needs Check'}</span>
             <button type="button" id="btn-eod-go-safety" class="kms-btn-alt px-3 py-1.5 text-xs font-bold">Open Temps &amp; Cleaning &rarr;</button>
           </div>
         </div>
+        <div class="kms-card p-4 flex flex-col justify-between gap-3 border-l-4 ${storageClear ? 'border-l-emerald-600' : 'border-l-[#b3122b]'}">
+          <div>
+            <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#1b365d]">Step 3 &bull; Cooler / Freezer Storage &amp; Expirations</div>
+            <div class="text-xs opacity-80 mt-1"><strong>${activeTags.length}</strong> active container(s) &bull; <span class="${expiredTags.length ? 'text-[#b3122b] font-extrabold' : 'text-emerald-700 font-bold'}">${expiredTags.length} expired</span> &bull; <span class="font-bold text-amber-800">${urgentTags.length} use today/tomorrow</span></div>
+          </div>
+          <div class="flex flex-wrap items-center justify-end gap-2 no-print">
+            ${expiredTags.length && canEdit ? `<button type="button" id="btn-storage-toss-expired" class="kms-btn-primary px-3 py-1.5 text-xs font-extrabold">Toss All Expired (${expiredTags.length})</button>` : ''}
+            <button type="button" id="btn-eod-go-storage" class="kms-btn-alt px-3 py-1.5 text-xs font-bold">Open Storage Log &rarr;</button>
+          </div>
+        </div>
+      </div>
 
-        
-      <!-- STEP 3: Write-In Waste / "Crack" or Store-Use (Blank = No Waste) -->
       ${canEdit ? `
       <form id="form-eod-writein-deduct" class="kms-card p-4 space-y-2.5 border-l-4 border-l-amber-500 no-print">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-800">Step 3 &bull; Write-In Waste / "Crack" or Store-Use (Leave Blank for No Waste)</div>
-            <div class="text-xs text-slate-600">Type an item name/SKU, quantity, and category/reason (e.g. "Waste — Dropped" or "Store-Use — Prep"). Leave blank if there is no waste.</div>
+            <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-800">Step 4 &bull; Write-In Waste / "Crack" or Store-Use (Blank = No Waste)</div>
+            <div class="text-xs opacity-75">Type an item name/SKU, quantity, and category/reason (e.g. "Waste: Dropped" or "Store-Use: Prep"). Leave blank if there is no waste.</div>
           </div>
           <button type="button" id="btn-eod-no-waste" class="kms-btn-alt px-3 py-1.5 text-xs font-bold">No Waste Today</button>
         </div>
         <datalist id="kms-eod-stock-datalist">
           ${activeItems.map(i => `<option value="${esc(i.name)}" label="${esc((i.sku ? i.sku + ' · ' : '') + (i.location || '') + ' (' + fmtNum(i.on_hand) + ' ' + (i.unit || '') + ')')}"></option>`).join('')}
         </datalist>
-        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
-          <label class="sm:col-span-4 text-[11px] font-bold text-slate-700">Stock Item (Write-In)
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end text-xs">
+          <label class="sm:col-span-4 font-bold">Stock Item (Write-In)
             <input name="itemQuery" type="text" list="kms-eod-stock-datalist" placeholder="Type item name or SKU..." class="kms-input w-full mt-1 text-xs py-1.5" />
           </label>
-          <label class="sm:col-span-2 text-[11px] font-bold text-slate-700">Qty
+          <label class="sm:col-span-2 font-bold">Qty
             <input name="qty" type="number" step="0.5" min="0" placeholder="0 (none)" class="kms-input w-full mt-1 text-xs font-bold text-center py-1.5" />
           </label>
-          <label class="sm:col-span-4 text-[11px] font-bold text-slate-700">Category &amp; Reason (Write-In)
+          <label class="sm:col-span-4 font-bold">Category &amp; Reason (Write-In)
             <input name="categoryReason" type="text" placeholder="e.g. Waste: Dropped / Crack or Store-Use: Prep" class="kms-input w-full mt-1 text-xs py-1.5" />
           </label>
           <div class="sm:col-span-2">
@@ -149,42 +149,38 @@ export function renderEodCloseout(main) {
         </div>
       </form>` : ''}
 
-      <!-- STEP 5: Final Daily Sanitation & 2:30 PM Shift Sign-Off -->
       <div class="kms-card p-4 space-y-3 border-l-4 border-l-[#1b365d]">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-2">
           <div>
-            <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#1b365d]">Step 5 &bull; Final Sanitation &amp; 2:30 PM Shift Sign-Off</div>
-            <h3 class="text-sm font-black">Daily Closeout Checklist (${doneTasks}/${dailyTasks.length})</h3>
+            <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#1b365d]">Step 5 &bull; Final Sanitation, Not-Done Sign-Off &amp; 2:00 AM Auto Closeout</div>
+            <h3 class="text-sm font-black">Daily Closeout Checklist (${doneTasks}/${dailyTasks.length} Done)</h3>
+            <p class="text-[11px] opacity-75">Checked items are timestamped and locked from alteration; unfinished items show <strong>&times;</strong> and can be completed now or signed off as <strong>Not Done</strong>. Auto-closes daily at <strong>2:00 AM</strong>.</p>
           </div>
           <button type="button" id="btn-eod-go-checklists" class="kms-btn-alt px-3 py-1.5 text-xs font-bold no-print">Weekly / Monthly Checklists &rarr;</button>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-          ${dailyTasks.map(t => `
-            <label class="flex items-center justify-between gap-3 p-2.5 rounded-lg border ${t.done ? 'border-emerald-300 bg-emerald-50/40' : 'border-[var(--line)]'} text-xs cursor-pointer">
+          ${dailyTasks.map(t => {
+            const isDone = Boolean(t.done);
+            const stampText = isDone
+              ? '&#10003; ' + esc(t.done_by || staffName) + (t.done_at ? ' &bull; ' + esc(t.done_at) : '')
+              : (eodSignedOff ? '&times; Signed Off &mdash; Not Done' : '&times; Not Done');
+            return `<label class="flex items-center justify-between gap-3 p-2.5 rounded-lg border ${isDone ? 'border-emerald-300 bg-emerald-50/40' : 'border-amber-300/80 bg-amber-50/20'} text-xs ${(isDone || !canEdit) ? 'cursor-default' : 'cursor-pointer'}">
               <div class="flex items-center gap-2.5 min-w-0">
-                <input type="checkbox" data-eod-chk-id="${esc(t.id)}" ${t.done ? 'checked' : ''} ${!canEdit ? 'disabled' : ''} class="w-4 h-4 accent-[#1b365d] shrink-0" />
-                <span class="font-semibold ${t.done ? 'line-through opacity-60' : ''}">${esc(t.title)}</span>
+                ${isDone ? '<span class="inline-flex items-center justify-center w-5 h-5 rounded bg-emerald-600 text-white font-black text-xs shrink-0" title="Completed &amp; locked">&#10003;</span>' : `<input type="checkbox" data-eod-chk-id="${esc(t.id)}" ${!canEdit ? 'disabled' : ''} class="w-4 h-4 accent-[#1b365d] shrink-0" title="Mark done now (once checked, locked here)" />`}
+                <span class="font-semibold ${isDone ? 'line-through opacity-75' : ''}">${esc(t.title)}</span>
               </div>
-              <span class="text-[10px] font-bold opacity-65 shrink-0">${t.done && t.done_by ? `✓ ${esc(t.done_by)}` : esc(t.category || 'Daily')}</span>
-            </label>
-          `).join('') || '<p class="text-xs opacity-70">No daily checklist tasks configured.</p>'}
+              <span class="text-[10px] font-extrabold shrink-0 ${isDone ? 'text-emerald-800' : 'text-[#b3122b]'}">${stampText}</span>
+            </label>`;
+          }).join('') || '<p class="text-xs opacity-70">No daily checklist tasks configured.</p>'}
         </div>
 
         ${canEdit ? `
         <div class="pt-3 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-3 no-print">
-          <div class="text-xs opacity-85">
-            ${eodSignedOff
-              ? `<span class="font-extrabold text-emerald-700">✓ Shift signed off by ${esc(todayLog.eod_signed_by || staffName)}</span>${todayLog.eod_signed_at ? ` at ${esc(todayLog.eod_signed_at)}` : ''}.`
-              : `Signing off as <strong>${esc(staffName)}</strong> stamps today's EOD closeout log.`}
-          </div>
+          <div class="text-xs opacity-85">${signoffDetail}</div>
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" id="btn-eod-signoff" class="kms-btn-navy px-4 py-2 text-xs font-extrabold">
-              ${eodSignedOff ? 'Update Sign-Off' : 'Sign Off EOD Closeout'}
-            </button>
-            <button type="button" id="btn-eod-signoff-lock" class="kms-btn-primary px-4 py-2 text-xs font-extrabold">
-              Sign Off &amp; Lock Screen
-            </button>
+            <button type="button" id="btn-eod-signoff" class="kms-btn-navy px-4 py-2 text-xs font-extrabold">${eodSignedOff ? 'Update Sign-Off' : (doneTasks < dailyTasks.length ? 'Sign Off (Mark Remaining Not Done)' : 'Sign Off EOD Closeout')}</button>
+            <button type="button" id="btn-eod-signoff-lock" class="kms-btn-primary px-4 py-2 text-xs font-extrabold">Sign Off &amp; Lock Screen</button>
           </div>
         </div>` : ''}
       </div>
