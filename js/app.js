@@ -1,5 +1,5 @@
 import { renderSmartMenuView, initSmartMenuPanelHooks } from './menu_suggestions.js?v=1796213286051';
-import { renderEodCloseout } from './views/eod_closeout.js?v=1796258718555';
+import { renderEodCloseout } from './views/eod_closeout.js?v=1796259195673';
 import { showServiceCloseoutModal } from './service_closeout.js?v=1796183671151';
 import {localDateStr, closeModal, LOCATIONS, TEMP_CHECKS, CLEANING_TASKS, STOCK_UNITS, normStockUnit, cleanItemName, addDays, dLabel, parseFlexibleDate, nowStamp, uid, esc, normUnit, formatKitchenFraction, formatKitchenAmt, isAnnouncementActiveToday, showToast, openModal, askConfirm, SHELF_PRESETS, normalizeInventoryItem, serviceDaysBetween, allMonTueWedFriBetween } from './utils.js';
 // js/app.js?v=1796053455283'./utils.js';
@@ -8229,18 +8229,18 @@ try { initSmartMenuPanelHooks(render, showToast); } catch (e) { console.warn('[K
     return undone;
   }
 
-  function upsertEodUndoneReminder(dateKey, undoneList, auto2Am) {
+  function upsertEodUndoneReminder(dateKey, undoneList, auto1159Pm) {
     if (!undoneList || !undoneList.length) return;
     state.announcements = Array.isArray(state.announcements) ? state.announcements : [];
     const annId = 'ann-eod-undone-' + dateKey;
     const who = (typeof getActiveUser === 'function' && getActiveUser() && getActiveUser().name) || 'System';
-    const bodyText = 'The following EOD closeout item(s) for ' + dateKey + (auto2Am ? ' were still open at 2:00 AM auto-closeout' : ' were signed off as Not Done') + ': ' + undoneList.join('; ') + '.';
+    const bodyText = 'The following EOD closeout item(s) for ' + dateKey + (auto1159Pm ? ' were still open at 11:59 PM auto-closeout' : ' were signed off as Not Done') + ': ' + undoneList.join('; ') + '.';
     const payload = {
       id: annId,
       priority: 'urgent',
       title: 'Follow-Up Reminder: Unfinished EOD Items (' + dateKey + ')',
       body: bodyText,
-      author: auto2Am ? 'Auto Closeout (2:00 AM)' : who,
+      author: auto1159Pm ? 'Auto Closeout (11:59 PM)' : who,
       created_at: dateKey,
       alert_at: '',
       repeat_rule: 'none',
@@ -8257,11 +8257,11 @@ try { initSmartMenuPanelHooks(render, showToast); } catch (e) { console.warn('[K
     }
   }
 
-  function finalizeEodCloseout({ lockScreen = false, auto2Am = false, targetDate = null, actorName = null } = {}) {
+  function finalizeEodCloseout({ lockScreen = false, auto1159Pm = false, targetDate = null, actorName = null } = {}) {
     if (typeof state === 'undefined' || !state) return;
     const dateKey = targetDate || (typeof localDateStr === 'function' ? localDateStr() : getLocalYmd());
     const who = actorName || (typeof getActiveUser === 'function' && getActiveUser() && getActiveUser().name) || 'Staff';
-    const timeStr = auto2Am ? '2:00 AM (Auto)' : formatNowTimestamp();
+    const timeStr = auto1159Pm ? '11:59 PM (Auto)' : formatNowTimestamp();
 
     const undoneList = collectUndoneEodParts(dateKey);
     const hadUndone = undoneList.length > 0;
@@ -8274,15 +8274,15 @@ try { initSmartMenuPanelHooks(render, showToast); } catch (e) { console.warn('[K
       log_date: dateKey,
       eod_signed_off: true,
       eod_closed_out: true,
-      eod_auto_closed: Boolean(auto2Am || cur.eod_auto_closed),
+      eod_auto_closed: Boolean(auto1159Pm || cur.eod_auto_closed),
       eod_had_undone: Boolean(hadUndone || cur.eod_had_undone),
       eod_not_done_items: undoneList,
-      eod_signed_by: auto2Am ? 'Auto Closeout (2:00 AM)' : who,
+      eod_signed_by: auto1159Pm ? 'Auto Closeout (11:59 PM)' : who,
       eod_signed_at: timeStr
     };
 
     if (hadUndone) {
-      upsertEodUndoneReminder(dateKey, undoneList, auto2Am);
+      upsertEodUndoneReminder(dateKey, undoneList, auto1159Pm);
     }
 
     if (typeof logActivity === 'function') {
@@ -8291,8 +8291,8 @@ try { initSmartMenuPanelHooks(render, showToast); } catch (e) { console.warn('[K
           ? ' (' + undoneList.length + ' undone part(s) logged to follow-up reminder)'
           : ' (all parts complete)';
         logActivity(
-          auto2Am ? 'EOD AUTO CLOSEOUT' : 'EOD CLOSEOUT',
-          (auto2Am ? 'Auto signed off & closed ' : 'Signed off EOD for ') + dateKey + suffix
+          auto1159Pm ? 'EOD AUTO CLOSEOUT' : 'EOD CLOSEOUT',
+          (auto1159Pm ? 'Auto signed off & closed ' : 'Signed off EOD for ') + dateKey + suffix
         );
       } catch (_) {}
     }
@@ -8303,8 +8303,8 @@ try { initSmartMenuPanelHooks(render, showToast); } catch (e) { console.warn('[K
     }
     if (typeof render === 'function') render();
     if (typeof showToast === 'function') {
-      if (auto2Am) {
-        showToast('Automatic 2:00 AM EOD sign-off & closeout completed for ' + dateKey + (hadUndone ? ' — follow-up reminder created.' : '.'));
+      if (auto1159Pm) {
+        showToast('Automatic 11:59 PM EOD sign-off & closeout completed for ' + dateKey + (hadUndone ? ' — follow-up reminder created.' : '.'));
       } else if (lockScreen) {
         showToast('EOD Closeout signed off — screen locked.');
       } else {
@@ -8353,34 +8353,34 @@ try { initSmartMenuPanelHooks(render, showToast); } catch (e) { console.warn('[K
     if (t.closest('#btn-eod-signoff')) {
       e.preventDefault();
       e.stopPropagation();
-      finalizeEodCloseout({ lockScreen: false, auto2Am: false });
+      finalizeEodCloseout({ lockScreen: false, auto1159Pm: false });
       return;
     }
 
     if (t.closest('#btn-eod-signoff-lock')) {
       e.preventDefault();
       e.stopPropagation();
-      finalizeEodCloseout({ lockScreen: true, auto2Am: false });
+      finalizeEodCloseout({ lockScreen: true, auto1159Pm: false });
     }
   }, true);
 
-  function runScheduled2AmCloseoutIfDue() {
+  function runScheduled1159PmCloseoutIfDue() {
     if (typeof state === 'undefined' || !state) return;
     const now = new Date();
     const todayStr = typeof localDateStr === 'function' ? localDateStr(now) : getLocalYmd(now);
     const minutesSinceMidnight = now.getHours() * 60 + now.getMinutes();
 
-    if (minutesSinceMidnight >= 120) {
+    if (minutesSinceMidnight >= 1439) {
       state.safetyLogs = state.safetyLogs && typeof state.safetyLogs === 'object' ? state.safetyLogs : {};
       const curToday = state.safetyLogs[todayStr] || {};
       if (!curToday.eod_signed_off && !curToday.eod_closed_out) {
-        finalizeEodCloseout({ lockScreen: false, auto2Am: true, targetDate: todayStr });
+        finalizeEodCloseout({ lockScreen: false, auto1159Pm: true, targetDate: todayStr });
       }
     }
   }
 
-  runScheduled2AmCloseoutIfDue();
-  setInterval(runScheduled2AmCloseoutIfDue, 60000);
+  runScheduled1159PmCloseoutIfDue();
+  setInterval(runScheduled1159PmCloseoutIfDue, 60000);
 })();
 
 window.addEventListener('click', (e) => {
