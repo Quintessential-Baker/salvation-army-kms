@@ -18,6 +18,7 @@ export function showBlankSafetySheetModal() {
   openModal('Printable Blank Manual HACCP Temperature & Cleaning Log', `
     <div class="space-y-3 text-xs text-slate-900">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-2 no-print">
+            <button type="button" id="btn-toggle-rare-hot-hold" class="kms-btn-alt px-3 py-1.5 text-xs font-bold">${showRareHotHold ? 'Hide Rarely Used Hot Hold' : '+ Show Rarely Used Hot Hold'}</button>
         <div class="opacity-85">Formatted to fit <strong>1 US Letter page</strong> for clipboard use; enter recorded readings anytime via <strong>+ Enter Manual / Past Log</strong>.</div>
         <div class="flex items-center gap-2">
           <button type="button" onclick="window.print()" class="kms-btn-primary px-4 py-1.5 text-xs font-extrabold">Print Blank Manual Sheet (Letter)</button>
@@ -162,6 +163,25 @@ export function showManualSafetyEntryModal(targetDate) {
 }
 
 export function renderSafety(main) {
+  const showRareHotHold = Boolean(state && state._showRareHotHold);
+  const seenLabels = new Set();
+  const baseChecks = (typeof TEMP_CHECKS !== 'undefined' && Array.isArray(TEMP_CHECKS) ? TEMP_CHECKS : [
+    ['Walk-in cooler', 'max', 41, false],
+    ['Walk-in freezer', 'max', 0, false],
+    ['Kitchen cooler', 'max', 41, false],
+    ['Kitchen freezer', 'max', 0, false],
+    ['Steam table well', 'min', 135, false],
+    ['Hot hold (rarely used)', 'min', 135, true]
+  ]).filter(row => {
+    const lbl = String((row && row[0]) || '').trim();
+    if (!lbl) return false;
+    const key = lbl.toLowerCase().replace(/\s*\(rarely used\)/i, '').replace(/main entr[eé]e\s*\(hot hold\)/i, 'hot hold');
+    if (seenLabels.has(key)) return false;
+    seenLabels.add(key);
+    const isRare = Boolean(row && row[3]) || /rarely used|hot hold|hot hole/i.test(lbl);
+    if (isRare && !showRareHotHold) return false;
+    return true;
+  });
   const realToday = localDateStr();
   const today = state.selectedSafetyDate || realToday;
   const period = state._safetyPeriod || 'daily'; // daily | weekly | monthly | yearly

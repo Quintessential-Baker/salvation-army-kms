@@ -29,7 +29,7 @@ import { renderReceive, showDonationTaxReceiptModal } from './views/receive.js';
 import { renderMenu, showMenuPrintSuiteModal, showBulkMenuModal } from './views/menu.js?v=1796209132305';
 import { renderPrep } from './views/prep.js?v=1796183200660';
 import { renderRecipes, COMMUNITY_KITCHEN_STARTERS } from './views/recipes.js?v=1796212299086';
-import { renderSafety, showBlankSafetySheetModal, showManualSafetyEntryModal } from './views/safety.js?v=1796147675579';
+import { renderSafety, showBlankSafetySheetModal, showManualSafetyEntryModal } from './views/safety.js?v=1796259149283';
 import { renderStorage } from './views/storage.js?v=1796209132305';
 import { renderChecklists } from './views/checklists.js';
 import { renderForecasting, destroyForecastChart } from './views/forecasting.js?v=1796218384660';
@@ -8382,3 +8382,13 @@ try { initSmartMenuPanelHooks(render, showToast); } catch (e) { console.warn('[K
   runScheduled2AmCloseoutIfDue();
   setInterval(runScheduled2AmCloseoutIfDue, 60000);
 })();
+
+window.addEventListener('click', (e) => {
+  if (e.target && e.target.closest && e.target.closest('#btn-toggle-rare-hot-hold')) {
+    e.preventDefault();
+    if (typeof state !== 'undefined' && state) {
+      state._showRareHotHold = !state._showRareHotHold;
+    }
+    if (typeof render === 'function') render();
+  }
+}, true);
