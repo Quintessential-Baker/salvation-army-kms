@@ -1,5 +1,5 @@
 import { renderSmartMenuView, initSmartMenuPanelHooks } from './menu_suggestions.js?v=1796213286051';
-import { renderEodCloseout } from './views/eod_closeout.js?v=1796258067667';
+import { renderEodCloseout } from './views/eod_closeout.js?v=1796258440968';
 import { showServiceCloseoutModal } from './service_closeout.js?v=1796183671151';
 import {localDateStr, closeModal, LOCATIONS, TEMP_CHECKS, CLEANING_TASKS, STOCK_UNITS, normStockUnit, cleanItemName, addDays, dLabel, parseFlexibleDate, nowStamp, uid, esc, normUnit, formatKitchenFraction, formatKitchenAmt, isAnnouncementActiveToday, showToast, openModal, askConfirm, SHELF_PRESETS, normalizeInventoryItem, serviceDaysBetween, allMonTueWedFriBetween } from './utils.js';
 // js/app.js?v=1796053455283'./utils.js';
@@ -8086,6 +8086,104 @@ try { initSmartMenuPanelHooks(render, showToast); } catch (e) { console.warn('[K
       e.preventDefault();
       e.stopPropagation();
       recordEodSignoff(true);
+    }
+  }, true);
+})();
+
+// === EOD_WRITEIN_INVENTORY_LINKER ===
+(function wireEodWriteInLinker() {
+  if (window.__eodWriteInLinkerWired) return;
+  window.__eodWriteInLinkerWired = true;
+
+  function findMatchedStockItem(queryText) {
+    const q = String(queryText || '').trim().toLowerCase();
+    if (!q) return null;
+    const pool = (typeof state !== 'undefined' && Array.isArray(state.items))
+      ? state.items.filter(i => i && !i.discontinued)
+      : [];
+    return (
+      pool.find(i => String(i.name || '').trim().toLowerCase() === q || String(i.sku || '').trim().toLowerCase() === q) ||
+      pool.find(i => String(i.name || '').toLowerCase().includes(q) || String(i.sku || '').toLowerCase().includes(q)) ||
+      pool.find(i => q.includes(String(i.name || '').toLowerCase()) && String(i.name || '').trim().length >= 3) ||
+      null
+    );
+  }
+
+  function classifyWriteInEntry(rawText) {
+    const txt = String(rawText || '').trim();
+    const low = txt.toLowerCase();
+    const isStoreUse = /(store[s-]*use|pull|prep|salads*bar|line|kitchens*use|extra)/.test(low);
+    const txType = isStoreUse ? 'STORE_USE' : 'WASTE';
+    const reason = txt || (txType === 'STORE_USE' ? 'Store-Use (Write-In)' : 'Waste / Crack (Write-In)');
+    return { txType, reason };
+  }
+
+  window.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (!form || form.id !== 'form-eod-writein-deduct') return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    const fd = new FormData(form);
+    const itemQuery = String(fd.get('itemQuery') || '').trim();
+    const qtyRaw = String(fd.get('qty') || '').trim();
+    const qty = qtyRaw === '' ? 0 : (Math.round((parseFloat(qtyRaw) || 0) * 100) / 100);
+    const catReason = String(fd.get('categoryReason') || '').trim();
+
+    const todayStr = typeof localDateStr === 'function' ? localDateStr() : new Date().toISOString().slice(0, 10);
+    state.safetyLogs = state.safetyLogs && typeof state.safetyLogs === 'object' ? state.safetyLogs : {};
+    const curLog = state.safetyLogs[todayStr] || { log_date: todayStr, temps: {}, cleaning: {} };
+
+    // Blank item or zero/blank qty -> treat cleanly as No Waste
+    if (!itemQuery || qty <= 0) {
+      state.safetyLogs[todayStr] = { ...curLog, log_date: todayStr, eod_no_waste: true };
+      if (typeof saveState === 'function') { try { saveState(); } catch (_) {} }
+      if (typeof render === 'function') render();
+      if (typeof showToast === 'function') showToast('Recorded as No Waste (blank entry).');
+      return;
+    }
+
+    const matchedItem = findMatchedStockItem(itemQuery);
+    if (!matchedItem) {
+      if (typeof showToast === 'function') {
+        showToast('Could not match "' + itemQuery + '" to Living Stock—pick a matching item or leave blank for No Waste.', 'warn');
+      }
+      return;
+    }
+
+    const { txType, reason } = classifyWriteInEntry(catReason);
+    const prevHand = Number(matchedItem.on_hand || 0);
+    const nextHand = Math.round(Math.max(0, prevHand - qty) * 100) / 100;
+    const actualDeducted = Math.round((prevHand - nextHand) * 100) / 100;
+
+    matchedItem.on_hand = nextHand;
+    state.safetyLogs[todayStr] = { ...curLog, log_date: todayStr, eod_no_waste: false };
+
+    const who = (typeof getActiveUser === 'function' && getActiveUser() && getActiveUser().name) || 'Staff';
+    state.transactions = Array.isArray(state.transactions) ? state.transactions : [];
+    state.transactions.unshift({
+      id: typeof uid === 'function' ? uid('tx') : ('tx_' + Date.now().toString(36)),
+      tx_date: todayStr,
+      tx_type: txType,
+      item_id: matchedItem.id,
+      item_name: matchedItem.name,
+      unit: matchedItem.unit || '',
+      qty: -actualDeducted,
+      source: 'EOD Closeout (Write-In)',
+      reason,
+      staff_name: who,
+      note: 'Write-in input: "' + itemQuery + '" -> linked to ' + matchedItem.name
+    });
+
+    if (typeof logActivity === 'function') {
+      try {
+        logActivity(txType, '-' + actualDeducted + ' ' + (matchedItem.unit || '') + ' ' + matchedItem.name + ' [' + reason + ']');
+      } catch (_) {}
+    }
+    if (typeof saveState === 'function') { try { saveState(); } catch (_) {} }
+    if (typeof render === 'function') render();
+    if (typeof showToast === 'function') {
+      showToast('Linked to ' + matchedItem.name + ' (' + txType + '): -' + actualDeducted + ' ' + (matchedItem.unit || '') + '.');
     }
   }, true);
 })();

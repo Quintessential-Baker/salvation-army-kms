@@ -119,56 +119,32 @@ export function renderEodCloseout(main) {
           </div>
         </div>
 
-        <!-- STEP 3: Storage & Expiration Audit -->
-        <div class="kms-card p-4 flex flex-col justify-between gap-3 border-l-4 ${storageClear ? 'border-l-emerald-600' : 'border-l-[#b3122b]'}">
-          <div>
-            <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#1b365d]">Step 3 &bull; Cooler / Freezer Storage &amp; Expirations</div>
-            <div class="text-xs opacity-80 mt-1">
-              <strong>${activeTags.length}</strong> active container(s) &bull;
-              <span class="${expiredTags.length ? 'text-[#b3122b] font-extrabold' : 'text-emerald-700 font-bold'}">${expiredTags.length} expired</span> &bull;
-              <span class="font-bold text-amber-800">${urgentTags.length} use today/tomorrow</span>
-            </div>
-          </div>
-          <div class="flex flex-wrap items-center justify-end gap-2 no-print">
-            ${expiredTags.length && canEdit ? `<button type="button" id="btn-storage-toss-expired" class="kms-btn-primary px-3 py-1.5 text-xs font-extrabold">Toss All Expired (${expiredTags.length})</button>` : ''}
-            <button type="button" id="btn-eod-go-storage" class="kms-btn-alt px-3 py-1.5 text-xs font-bold">Open Storage Log &rarr;</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- STEP 4: Quick Waste / "Crack" or Extra Pull -->
+        
+      <!-- STEP 3: Write-In Waste / "Crack" or Store-Use (Blank = No Waste) -->
       ${canEdit ? `
-      <form id="form-eod-quick-deduct" class="kms-card p-4 space-y-2.5 border-l-4 border-l-amber-500 no-print">
+      <form id="form-eod-writein-deduct" class="kms-card p-4 space-y-2.5 border-l-4 border-l-amber-500 no-print">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-800">Step 4 &bull; Log Dropped / Spoiled ("Crack") or Extra Pull (Optional)</div>
-          <div class="text-[11px] opacity-70">Use only for accidental spills/drops or extra items not deducted in Step 1.</div>
+          <div>
+            <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-800">Step 3 &bull; Write-In Waste / "Crack" or Store-Use (Leave Blank for No Waste)</div>
+            <div class="text-xs text-slate-600">Type an item name/SKU, quantity, and category/reason (e.g. "Waste — Dropped" or "Store-Use — Prep"). Leave blank if there is no waste.</div>
+          </div>
+          <button type="button" id="btn-eod-no-waste" class="kms-btn-alt px-3 py-1.5 text-xs font-bold">No Waste Today</button>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end text-xs">
-          <label class="sm:col-span-2 font-bold">Type
-            <select name="txType" class="kms-input w-full mt-1 text-xs font-bold py-1.5">
-              <option value="WASTE">Waste / Crack</option>
-              <option value="STORE_USE">Extra Store-Use</option>
-            </select>
+        <datalist id="kms-eod-stock-datalist">
+          ${activeItems.map(i => `<option value="${esc(i.name)}" label="${esc((i.sku ? i.sku + ' · ' : '') + (i.location || '') + ' (' + fmtNum(i.on_hand) + ' ' + (i.unit || '') + ')')}"></option>`).join('')}
+        </datalist>
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+          <label class="sm:col-span-4 text-[11px] font-bold text-slate-700">Stock Item (Write-In)
+            <input name="itemQuery" type="text" list="kms-eod-stock-datalist" placeholder="Type item name or SKU..." class="kms-input w-full mt-1 text-xs py-1.5" />
           </label>
-          <label class="sm:col-span-4 font-bold">Stock Item
-            <select name="itemId" class="kms-input w-full mt-1 text-xs py-1.5">
-              ${activeItems.map(i => `<option value="${esc(i.id)}">${esc(i.name)} (${fmtNum(i.on_hand)} ${esc(i.unit || '')})</option>`).join('')}
-            </select>
+          <label class="sm:col-span-2 text-[11px] font-bold text-slate-700">Qty
+            <input name="qty" type="number" step="0.5" min="0" placeholder="0 (none)" class="kms-input w-full mt-1 text-xs font-bold text-center py-1.5" />
           </label>
-          <label class="sm:col-span-2 font-bold">Qty
-            <input name="qty" type="number" step="0.5" min="0.5" required placeholder="1" class="kms-input w-full mt-1 text-xs font-bold text-center py-1.5" />
-          </label>
-          <label class="sm:col-span-2 font-bold">Reason
-            <select name="reason" class="kms-input w-full mt-1 text-xs py-1.5">
-              <option>Dropped / Crack</option>
-              <option>Expired / Spoiled</option>
-              <option>Salad Bar / Extra Pull</option>
-              <option>Overcooked</option>
-            </select>
+          <label class="sm:col-span-4 text-[11px] font-bold text-slate-700">Category &amp; Reason (Write-In)
+            <input name="categoryReason" type="text" placeholder="e.g. Waste: Dropped / Crack or Store-Use: Prep" class="kms-input w-full mt-1 text-xs py-1.5" />
           </label>
           <div class="sm:col-span-2">
-            <button type="submit" class="kms-btn-navy w-full py-1.5 text-xs font-extrabold">Log &amp; Deduct</button>
-            <button type="button" id="btn-eod-no-waste" class="kms-btn-alt px-3 py-1.5 text-xs font-bold">No Waste Today</button>
+            <button type="submit" class="kms-btn-navy w-full py-1.5 text-xs font-extrabold">Record Entry</button>
           </div>
         </div>
       </form>` : ''}
