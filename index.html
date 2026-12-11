@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Community Meals KMS — The Salvation Army · Butler, PA</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <script id="kms-tw-config">
+    if (window.tailwind) { tailwind.config = { darkMode: ['selector', '[data-theme="dark"]'] }; }
+  </script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <style>
+    :root {
+      --sa-red: #b3122b;
+      --sa-red-dark: #8f0e22;
+      --sa-navy: #1b365d;
+      --sa-navy-dark: #122644;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #334155;
+      --line: #cbd5e1;
+    }
+    html[data-theme="dark"] {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --ink: #f8fafc;
+      --muted: #cbd5e1;
+      --line: #334155;
+    }
+    body {
+      background-color: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* Sticky Top Header & Clean White Sub-Navigation */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background-color: #1b365d;
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.16);
+    }
+    header nav {
+      background-color: #ffffff;
+      border-top: 3px solid #b3122b;
+      border-bottom: 1px solid #cbd5e1;
+      color: #1b365d;
+    }
+    html[data-theme="dark"] header nav {
+      background-color: #1e293b;
+      border-bottom-color: #334155;
+      color: #f8fafc;
+    }
+    #nav-groups button, #nav-subtabs button {
+      color: #1b365d !important;
+      background-color: transparent;
+      font-weight: 700 !important;
+      padding: 6px 12px !important;
+      border-radius: 8px !important;
+      border: 1px solid transparent;
+      transition: background-color 0.15s, color 0.15s;
+    }
+    html[data-theme="dark"] #nav-groups button,
+    html[data-theme="dark"] #nav-subtabs button {
+      color: #e2e8f0 !important;
+    }
+    #nav-groups button:hover, #nav-subtabs button:hover {
+      background-color: #f1f5f9 !important;
+      border-color: #cbd5e1;
+    }
+    html[data-theme="dark"] #nav-groups button:hover,
+    html[data-theme="dark"] #nav-subtabs button:hover {
+      background-color: #334155 !important;
+    }
+    #nav-groups button.bg-\[\#b3122b\], #nav-groups button.active {
+      background-color: #b3122b !important;
+      color: #ffffff !important;
+    }
+    #nav-subtabs {
+      background-color: #f8fafc;
+      border-top: 1px solid #e2e8f0 !important;
+    }
+    html[data-theme="dark"] #nav-subtabs {
+      background-color: #0f172a;
+      border-top-color: #334155 !important;
+    }
+    #nav-subtabs button.bg-white, #nav-subtabs button.active {
+      background-color: #0a1628 !important;
+      color: #ffffff !important;
+    }
+    #tools-menu {
+      z-index: 60 !important;
+      background-color: var(--card) !important;
+      color: var(--ink) !important;
+      border: 1px solid var(--line) !important;
+    }
+    #tools-menu button:hover {
+      background-color: rgba(27, 54, 93, 0.08) !important;
+    }
+    /* Cards, Inputs & High-Legibility Buttons */
+    .kms-card {
+      background-color: var(--card);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+    .kms-input {
+      background-color: var(--card);
+      color: var(--ink);
+      border: 1px solid #94a3b8;
+      border-radius: 8px;
+      padding: 6px 10px;
+    }
+    .kms-input:focus {
+      outline: none;
+      border-color: #1b365d;
+      box-shadow: 0 0 0 2px rgba(27, 54, 93, 0.18);
+    }
+    .kms-btn-primary {
+      background-color: #b3122b;
+      color: #ffffff;
+      font-weight: 700;
+      border-radius: 8px;
+      border: 1px solid #8f0e22;
+    }
+    .kms-btn-primary:hover { background-color: #8f0e22; }
+    .kms-btn-navy {
+      background-color: #1b365d;
+      color: #ffffff;
+      font-weight: 700;
+      border-radius: 8px;
+      border: 1px solid #122644;
+    }
+    .kms-btn-navy:hover { background-color: #122644; }
+    .kms-btn-ok {
+      background-color: #15803d;
+      color: #ffffff;
+      font-weight: 700;
+      border-radius: 8px;
+    }
+    .kms-btn-ok:hover { background-color: #166534; }
+    .kms-btn-alt {
+      background-color: var(--card);
+      color: var(--ink);
+      font-weight: 700;
+      border: 1px solid #94a3b8;
+      border-radius: 8px;
+    }
+    .kms-btn-alt:hover { background-color: rgba(27, 54, 93, 0.06); }
+    .sa-hero-banner {
+      background-color: var(--card);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-left: 5px solid #b3122b;
+      border-radius: 12px;
+    }
+    .sa-hero-banner h2 { color: #1b365d; }
+    html[data-theme="dark"] .sa-hero-banner h2 { color: #f8fafc; }
+    .sa-hero-banner .text-amber-300 { color: #b3122b; }
+    .sa-hero-banner .text-white\/90, .sa-hero-banner .opacity-85 { color: var(--muted); }
+    .sa-hero-banner .text-white\/85, .sa-hero-banner .text-white\/90, .sa-hero-banner .opacity-85 {
+      color: var(--muted) !important;
+      opacity: 1 !important;
+    }
+    html:not([data-theme="dark"]) .sa-hero-banner button.bg-white\/15 {
+      background-color: #f1f5f9 !important;
+      color: #1b365d !important;
+      border: 1px solid #94a3b8 !important;
+    }
+    html:not([data-theme="dark"]) .sa-hero-banner button.bg-white\/15:hover {
+      background-color: #e2e8f0 !important;
+    }
+    html[data-theme="dark"] .sa-hero-banner button.bg-white\/15 {
+      background-color: #334155 !important;
+      color: #f8fafc !important;
+      border: 1px solid #475569 !important;
+    }
+    .sa-hero-banner button.bg-white {
+      background-color: #ffffff !important;
+      color: #1b365d !important;
+      border: 1.5px solid #1b365d !important;
+    }
+    .sa-hero-banner button.bg-white:hover {
+      background-color: #f1f5f9 !important;
+    }
+    table thead tr {
+      opacity: 1 !important;
+    }
+    table thead th {
+      background-color: #0a1628 !important;
+      color: #ffffff !important;
+      font-weight: 700 !important;
+      font-size: 11px !important;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      padding: 7px 10px !important;
+      opacity: 1 !important;
+    }
+    table tbody td {
+      padding: 7px 10px;
+    }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      line-height: 1.3;
+    }
+    .tag-OK { background-color: #dcfce7; color: #14532d; border: 1px solid #86efac; }
+    .tag-LOW { background-color: #fef3c7; color: #78350f; border: 1px solid #fcd34d; }
+    .tag-OUT { background-color: #fee2e2; color: #7f1d1d; border: 1px solid #fca5a5; }
+    html[data-theme="dark"] .tag-OK { background-color: rgba(22, 101, 52, 0.45); color: #bbf7d0; border-color: #22c55e; }
+    html[data-theme="dark"] .tag-LOW { background-color: rgba(146, 64, 14, 0.45); color: #fde68a; border-color: #f59e0b; }
+    html[data-theme="dark"] .tag-OUT { background-color: rgba(153, 27, 27, 0.5); color: #fecaca; border-color: #ef4444; }
+    html[data-theme="dark"] .bg-red-50, html[data-theme="dark"] .bg-red-50\/60 {
+      background-color: rgba(153, 27, 27, 0.28) !important;
+      color: #fecaca !important;
+    }
+    html[data-theme="dark"] .bg-emerald-50\/30, html[data-theme="dark"] .bg-emerald-50\/40 {
+      background-color: rgba(22, 101, 52, 0.25) !important;
+    }
+    html[data-theme="dark"] .bg-amber-50, html[data-theme="dark"] .bg-amber-50\/50 {
+      background-color: rgba(146, 64, 14, 0.28) !important;
+    }
+
+    /* Keep Signature Salvation Army Navy Header Crisp & Legible in Both Light & Dark Modes */
+    header {
+      background-color: #0a1628 !important;
+      color: #ffffff !important;
+    }
+    header h1, header p, header #hdr-user {
+      color: #ffffff !important;
+    }
+    header #btn-sync-pill, header #btn-open-chat, header #btn-switch-user, header #btn-lock-app {
+      background-color: rgba(255, 255, 255, 0.14) !important;
+      color: #ffffff !important;
+      border: 1px solid rgba(255, 255, 255, 0.22) !important;
+    }
+    header #btn-sync-pill:hover, header #btn-open-chat:hover, header #btn-switch-user:hover, header #btn-lock-app:hover {
+      background-color: rgba(255, 255, 255, 0.24) !important;
+    }
+    /* Crisp, High-Contrast Light Mode Cards, Sub-Tabs & Controls */
+    html:not([data-theme="dark"]) body {
+      background-color: #eef2f6 !important;
+      color: #0f172a !important;
+    }
+    html:not([data-theme="dark"]) header nav {
+      background-color: #f8fafc !important;
+      border-top: 3px solid #b3122b !important;
+      border-bottom: 1px solid #cbd5e1 !important;
+    }
+    html:not([data-theme="dark"]) #nav-subtabs {
+      background-color: #ffffff !important;
+      border-top: 1px solid #e2e8f0 !important;
+    }
+    html:not([data-theme="dark"]) .kms-card {
+      background-color: #ffffff !important;
+      color: #0f172a !important;
+      border: 1px solid #cbd5e1 !important;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.07) !important;
+    }
+    html:not([data-theme="dark"]) .kms-btn-alt {
+      background-color: #f8fafc !important;
+      color: #1b365d !important;
+      border: 1px solid #94a3b8 !important;
+      font-weight: 700 !important;
+    }
+    html:not([data-theme="dark"]) .kms-btn-alt:hover {
+      background-color: #e2e8f0 !important;
+    }
+    html:not([data-theme="dark"]) button:disabled,
+    html:not([data-theme="dark"]) .opacity-50,
+    html:not([data-theme="dark"]) .opacity-60,
+    html:not([data-theme="dark"]) .opacity-65,
+    html:not([data-theme="dark"]) .opacity-70,
+    html:not([data-theme="dark"]) .opacity-75 {
+      opacity: 0.88 !important;
+      color: #334155 !important;
+    }
+    html:not([data-theme="dark"]) .kms-input {
+      background-color: #ffffff !important;
+      color: #0f172a !important;
+      border: 1.5px solid #94a3b8 !important;
+    }
+
+    @media print {
+      /* Keep Full 7-Day Monthly Calendar on 1 Page */
+      .menu-cal-cell {
+        min-height: 62px !important;
+        padding: 3px 4px !important;
+        font-size: 8.5pt !important;
+        line-height: 1.2 !important;
+      }
+
+      /* Crisp Prep & Main Sheet Spacing on Standard US Letter */
+      .sa-print-shell .kms-card {
+        border: 1.5px solid #000000 !important;
+        padding: 7px 9px !important;
+        margin-bottom: 7px !important;
+      }
+      .sa-print-shell label[data-prep-chk],
+      .sa-print-shell .p-2.rounded-lg {
+        padding: 5px 7px !important;
+        margin-bottom: 4px !important;
+        border-color: #334155 !important;
+        background: #ffffff !important;
+      }
+      .sa-print-shell .text-sm {
+        font-size: 10.5pt !important;
+        line-height: 1.3 !important;
+      }
+      .sa-print-shell .text-xs {
+        font-size: 9.5pt !important;
+        line-height: 1.3 !important;
+      }
+
+      @page { size: letter portrait; margin: 0.3in; }
+      body.printing-modal #app-main,
+      body.printing-modal footer {
+        display: none !important;
+      }
+      body.printing-modal {
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      body.printing-modal #modal-backdrop {
+        position: static !important;
+        inset: auto !important;
+        display: block !important;
+        background: #ffffff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        min-height: 0 !important;
+        height: auto !important;
+      }
+      .sa-print-shell {
+        width: 100% !important;
+        max-width: 100% !important;
+        border: 2px solid #000000 !important;
+        box-sizing: border-box !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+      }
+      .sa-print-shell tbody td {
+        height: 30.5px !important;
+        vertical-align: middle !important;
+      }
+      .sa-print-shell .sa-sheet-banner {
+        background-color: #0a1628 !important;
+        color: #ffffff !important;
+        border-bottom: 3px solid #b3122b !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .sa-print-shell .sa-sheet-banner * {
+        color: #ffffff !important;
+      }
+      .sa-print-shell .sa-sheet-banner .sa-sub {
+        color: #fde68a !important;
+      }
+      .sa-print-shell table {
+        border: 1.5px solid #000000 !important;
+      }
+      .sa-print-shell table th, .sa-print-shell table td {
+        border: 1.5px solid #000000 !important;
+        color: #000000 !important;
+      }
+      .sa-print-shell table thead th {
+        background-color: #0a1628 !important;
+        color: #ffffff !important;
+        font-weight: 800 !important;
+      }
+      body.printing-modal #modal-box {
+        position: static !important;
+        max-width: 100% !important;
+        width: 100% !important;
+        max-height: none !important;
+        overflow: visible !important;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+      }
+      body.printing-modal #modal-box > div:first-child {
+        display: none !important;
+      }
+      .grid.md\:grid-cols-3 {
+        display: grid !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+      }
+      .grid.lg\:grid-cols-4 {
+        display: grid !important;
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+      }
+      .grid.lg\:grid-cols-2, .grid.md\:grid-cols-2 {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+      }
+      canvas {
+        max-width: 100% !important;
+        max-height: 220px !important;
+      }
+      .no-print, header, nav, #mobile-dock, #toast-container, #pin-change-backdrop, #training-backdrop, #page-guide-banner { display: none !important; }
+      html, body {
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
+        font-size: 9.5pt !important;
+        line-height: 1.3 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      #app-main { max-width: 100% !important; width: 100% !important; padding: 0 !important; margin: 0 !important; }
+      .overflow-y-auto, .overflow-x-auto, .max-h-96, .max-h-80, .max-h-72, .max-h-64, .max-h-60, .max-h-56 {
+        max-height: none !important;
+        overflow: visible !important;
+      }
+      .sa-print-shell, .sa-hero-banner {
+        border: 2px solid #1b365d !important;
+        border-radius: 8px !important;
+        background: #ffffff !important;
+        color: #1b365d !important;
+        box-shadow: none !important;
+        margin-bottom: 8px !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+      }
+      .sa-print-banner, .sa-hero-banner, .sa-sheet-banner {
+        background-color: #0a1628 !important;
+        background: #0a1628 !important;
+        color: #ffffff !important;
+        border-bottom: 3px solid #b3122b !important;
+        padding: 8px 12px !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .sa-print-banner *, .sa-hero-banner *, .sa-sheet-banner * { color: #ffffff !important; }
+      .sa-print-banner .sa-sub, .sa-hero-banner .text-amber-300, .sa-sheet-banner .sa-sub { color: #fde68a !important; }
+      .sa-shield-badge, .sa-print-banner .bg-\[\#b3122b\], .sa-hero-banner .bg-\[\#b3122b\] {
+        background: #b3122b !important;
+        color: #ffffff !important;
+      }
+      .kms-card {
+        border: 1px solid #cbd5e1 !important;
+        box-shadow: none !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
+        padding: 8px 10px !important;
+        margin-bottom: 8px !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      .kms-card.print-flow, .space-y-4 > .kms-card, .space-y-2 > .kms-card {
+        break-inside: auto;
+        page-break-inside: auto;
+      }
+      tr, .qr-label-card, .print-keep, .stock-row-card, .menu-day-card, .chk-row-card, .tag-row-card, .menu-cal-cell {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+      }
+      h1, h2, h3, h4 { break-after: avoid; page-break-after: avoid; }
+      table { width: 100% !important; border-collapse: collapse !important; }
+      thead { display: table-header-group; }
+      thead tr, thead th { background: #1b365d !important; color: #ffffff !important; }
+      th, td { border: 1.25px solid #000000 !important; padding: 4px 6px !important; color: #000000 !important; }
+      tbody tr:nth-child(even) { background: #f8fafc !important; }
+      input, select, textarea {
+        border: none !important;
+        background: transparent !important;
+        padding: 0 !important;
+        color: #0f172a !important;
+        font-weight: 600 !important;
+        appearance: none !important;
+        -webkit-appearance: none !important;
+      }
+    }
+    /* Interactive Walkthrough Simulator Spotlight */
+    .sim-spotlight {
+      outline: 3px solid #f59e0b !important;
+      outline-offset: 3px !important;
+      box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.25) !important;
+      transition: all 0.25s ease !important;
+      position: relative;
+      z-index: 45;
+    }
+      /* Uniform Button & Toolbar Polish */
+    .kms-btn-primary, .kms-btn-navy, .kms-btn-ok, .kms-btn-alt {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      min-height: 32px;
+      line-height: 1.2;
+      border-radius: 8px;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.05s ease;
+    }
+    .kms-btn-primary:active, .kms-btn-navy:active, .kms-btn-ok:active, .kms-btn-alt:active {
+      transform: translateY(1px);
+    }
+    .sa-hero-banner button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 32px;
+      white-space: nowrap;
+
+      /* Final Lock: Next-Day Prep Print Polish */
+      body:not(.printing-modal) .sa-print-shell {
+        border: 2px solid #0a1628 !important;
+        border-radius: 6px !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
+      }
+      body:not(.printing-modal) .sa-print-shell .kms-card {
+        border: 1.5px solid #334155 !important;
+        padding: 6px 8px !important;
+        margin-bottom: 6px !important;
+        background: #ffffff !important;
+      }
+      body:not(.printing-modal) .sa-print-shell label[data-prep-chk] {
+        border: 1px solid #64748b !important;
+        padding: 5px 7px !important;
+        background: #ffffff !important;
+      }
+
+      /* Unified Modal Print Shell Alignment */
+      body.printing-modal .sa-print-shell {
+        border: 2px solid #0a1628 !important;
+        border-radius: 8px !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
+        box-shadow: none !important;
+      }
+      body.printing-modal .sa-print-shell table th,
+      body.printing-modal .sa-print-shell table td {
+        border: 1.5px solid #000000 !important;
+        padding: 4px 6px !important;
+      }
+    }
+  
+    /* === EXEC_REPORT_PRINT_POLISH === */
+    @media print {
+      @page { size: letter portrait; margin: 0.4in; }
+      #exec-report-root {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+        color: #0f172a !important;
+        max-width: 100% !important;
+      }
+      #exec-report-root .no-print,
+      #exec-report-root button,
+      #exec-report-root select {
+        display: none !important;
+      }
+      #exec-report-root .print-only-brief,
+      #exec-report-root .print-only-block {
+        display: block !important;
+      }
+      #exec-report-root .sa-hero-banner,
+      #exec-report-root > div:first-child {
+        border: 2px solid #1b365d !important;
+        border-bottom: 4px solid #b3122b !important;
+        border-radius: 8px !important;
+        background: #f8fafc !important;
+        padding: 10px 14px !important;
+        margin-bottom: 10px !important;
+      }
+      #exec-report-root .grid.grid-cols-2.lg\:grid-cols-4,
+      #exec-report-root .grid.grid-cols-1.sm\:grid-cols-2.lg\:grid-cols-4,
+      #exec-report-root .grid.sm\:grid-cols-2.lg\:grid-cols-4,
+      #exec-report-root .grid.md\:grid-cols-4 {
+        display: grid !important;
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+      }
+      #exec-report-root .grid.grid-cols-1.lg\:grid-cols-2,
+      #exec-report-root .grid.lg\:grid-cols-2 {
+        display: grid !important;
+        grid-template-columns: 1fr !important;
+        gap: 10px !important;
+      }
+      #exec-report-root .kms-card {
+        border: 1.25px solid #94a3b8 !important;
+        border-radius: 8px !important;
+        padding: 10px 12px !important;
+        margin-bottom: 10px !important;
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+      }
+      #exec-report-root .print-only-brief {
+        font-size: 9.5pt !important;
+        line-height: 1.45 !important;
+        color: #0f172a !important;
+        border: 1px solid #cbd5e1 !important;
+        background: #ffffff !important;
+        padding: 10px 12px !important;
+      }
+      #exec-report-root .exec-report-print-footer {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+        margin-top: 14px !important;
+      }
+    }
+
+  
+    /* === EXEC_REPORT_LAYOUT_LOCK === */
+    #exec-report-root .no-print button { white-space: nowrap; }
+    #exec-report-root select { min-width: 112px; }
+
+  </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style id="kms-design-system">
+    @media screen {
+      :root {
+        --sa-red: #b3122b;
+        --sa-red-hover: #920e22;
+        --sa-navy: #1b365d;
+        --sa-navy-deep: #0f2342;
+        --bg: #f4f6f9;
+        --card: #ffffff;
+        --ink: #0f172a;
+        --muted: #475569;
+        --line: #e2e8f0;
+        --line-strong: #cbd5e1;
+      }
+      html[data-theme="dark"] {
+        --bg: #0b1120;
+        --card: #131e32;
+        --ink: #f1f5f9;
+        --muted: #94a3b8;
+        --line: #23324d;
+        --line-strong: #33486b;
+      }
+
+      body {
+        font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background-color: var(--bg);
+        color: var(--ink);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+      }
+
+      /* Tabular numerals for counts, temps, prices, and clock */
+      table td, .font-mono, #kms-live-clock-pill, input[type="number"] {
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Sleek Top Header */
+      header {
+        background: linear-gradient(100deg, #0f2342 0%, #1b365d 60%, #142a4a 100%) !important;
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.14);
+      }
+      header nav {
+        background-color: rgba(255, 255, 255, 0.96) !important;
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border-top: 2px solid var(--sa-red) !important;
+        border-bottom: 1px solid var(--line) !important;
+      }
+      html[data-theme="dark"] header nav {
+        background-color: rgba(19, 30, 50, 0.96) !important;
+        border-bottom-color: var(--line) !important;
+      }
+
+      /* Refined Navigation Tabs */
+      #nav-groups {
+        padding-top: 0.45rem !important;
+        padding-bottom: 0.45rem !important;
+        gap: 0.35rem !important;
+      }
+      #nav-groups button {
+        font-size: 0.8rem !important;
+        font-weight: 700 !important;
+        padding: 0.42rem 0.85rem !important;
+        border-radius: 0.55rem !important;
+        letter-spacing: -0.01em;
+        transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1) !important;
+      }
+      #nav-groups button.bg-\[\#b3122b\],
+      #nav-groups button.active,
+      #nav-groups button[aria-current="page"] {
+        background: linear-gradient(135deg, #c21631 0%, #9f1026 100%) !important;
+        color: #ffffff !important;
+        box-shadow: 0 2px 6px rgba(179, 18, 43, 0.32);
+      }
+
+      #nav-subtabs {
+        background-color: #f8fafc !important;
+        border-top: 1px solid var(--line) !important;
+        padding-top: 0.35rem !important;
+        padding-bottom: 0.35rem !important;
+        gap: 0.3rem !important;
+      }
+      html[data-theme="dark"] #nav-subtabs {
+        background-color: #0e1729 !important;
+      }
+      #nav-subtabs button {
+        font-size: 0.74rem !important;
+        font-weight: 600 !important;
+        padding: 0.32rem 0.75rem !important;
+        border-radius: 0.45rem !important;
+        transition: all 0.15s ease !important;
+      }
+      #nav-subtabs button.bg-white,
+      #nav-subtabs button.active {
+        background-color: #1b365d !important;
+        color: #ffffff !important;
+        box-shadow: 0 1px 4px rgba(27, 54, 93, 0.25);
+      }
+
+      /* Smooth View Entry Animation */
+      @keyframes kmsFadeUp {
+        from { opacity: 0; transform: translateY(4px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      #app-main > div { animation: none; }
+
+      /* Modern Elevated Cards */
+      .kms-card {
+        background-color: var(--card) !important;
+        color: var(--ink);
+        border: 1px solid var(--line) !important;
+        border-radius: 0.875rem !important;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03) !important;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      }
+      html[data-theme="dark"] .kms-card {
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.32) !important;
+      }
+
+      /* Crisp Hero Banner (Buttons keep their own exact colors) */
+      .sa-hero-banner {
+        background: linear-gradient(125deg, #1b365d 0%, #132847 65%, #0f203a 100%) !important;
+        color: #ffffff !important;
+        border: none !important;
+        border-bottom: 3px solid var(--sa-red) !important;
+        border-radius: 0.75rem;
+      }
+      .sa-hero-banner h1,
+      .sa-hero-banner h2,
+      .sa-hero-banner h3 {
+        color: #ffffff !important;
+        letter-spacing: -0.015em;
+      }
+      .sa-hero-banner .text-amber-300,
+      .sa-hero-banner .sa-sub {
+        color: #fcd34d !important;
+      }
+      .sa-hero-banner .text-white\/85,
+      .sa-hero-banner .text-white\/90,
+      .sa-hero-banner .opacity-85 {
+        color: rgba(255, 255, 255, 0.85) !important;
+      }
+      .sa-hero-banner button.bg-white {
+        background-color: #ffffff !important;
+        color: #1b365d !important;
+      }
+      .sa-hero-banner button.bg-white:hover {
+        background-color: #f1f5f9 !important;
+      }
+
+      /* Clean Interactive Buttons */
+      .kms-btn-primary,
+      .kms-btn-navy,
+      .kms-btn-ok,
+      .kms-btn-alt {
+        border-radius: 0.5rem !important;
+        font-weight: 700 !important;
+        transition: transform 0.1s ease, background-color 0.15s ease, box-shadow 0.15s ease !important;
+      }
+      .kms-btn-primary:active,
+      .kms-btn-navy:active,
+      .kms-btn-ok:active,
+      .kms-btn-alt:active {
+        transform: scale(0.98);
+      }
+      .kms-btn-primary {
+        background: linear-gradient(180deg, #c01530 0%, #a30f26 100%) !important;
+        color: #ffffff !important;
+        border: 1px solid #8f0e22 !important;
+        box-shadow: 0 1px 2px rgba(179, 18, 43, 0.25);
+      }
+      .kms-btn-primary:hover {
+        background: linear-gradient(180deg, #a81028 0%, #8a0c20 100%) !important;
+      }
+      .kms-btn-navy {
+        background: linear-gradient(180deg, #21406e 0%, #173054 100%) !important;
+        color: #ffffff !important;
+        border: 1px solid #122644 !important;
+        box-shadow: 0 1px 2px rgba(27, 54, 93, 0.25);
+      }
+      .kms-btn-navy:hover {
+        background: linear-gradient(180deg, #1b365d 0%, #112440 100%) !important;
+      }
+      .kms-btn-ok {
+        background: linear-gradient(180deg, #16a34a 0%, #15803d 100%) !important;
+        color: #ffffff !important;
+        border: 1px solid #166534 !important;
+      }
+      .kms-btn-alt {
+        background-color: var(--card) !important;
+        color: var(--ink) !important;
+        border: 1px solid var(--line-strong) !important;
+      }
+      .kms-btn-alt:hover {
+        background-color: rgba(27, 54, 93, 0.05) !important;
+        border-color: #94a3b8 !important;
+      }
+      html[data-theme="dark"] .kms-btn-alt:hover {
+        background-color: rgba(255, 255, 255, 0.08) !important;
+      }
+
+      /* Form Inputs */
+      .kms-input,
+      select.kms-input,
+      textarea.kms-input {
+        background-color: var(--card);
+        color: var(--ink);
+        border: 1px solid var(--line-strong);
+        border-radius: 0.5rem;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      }
+      .kms-input:focus {
+        outline: none;
+        border-color: var(--sa-navy);
+        box-shadow: 0 0 0 3px rgba(27, 54, 93, 0.15);
+      }
+      html[data-theme="dark"] .kms-input,
+      html[data-theme="dark"] select,
+      html[data-theme="dark"] textarea {
+        background-color: #0b1324 !important;
+        color: #f1f5f9 !important;
+        border-color: #33486b !important;
+      }
+
+      /* Modern Status Pills */
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.16rem 0.55rem;
+        border-radius: 9999px;
+        font-size: 0.65rem;
+        font-weight: 800;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+      }
+      .tag-OK { background: #dcfce7; color: #166534; }
+      .tag-LOW { background: #fef3c7; color: #92400e; }
+      .tag-OUT { background: #fee2e2; color: #991b1b; }
+      html[data-theme="dark"] .tag-OK { background: rgba(22, 163, 74, 0.22); color: #86efac; }
+      html[data-theme="dark"] .tag-LOW { background: rgba(217, 119, 6, 0.24); color: #fde68a; }
+      html[data-theme="dark"] .tag-OUT { background: rgba(220, 38, 38, 0.26); color: #fca5a5; }
+
+      /* Clean Tables */
+      table thead th {
+        background-color: #1b365d !important;
+        color: #ffffff !important;
+        font-size: 0.68rem !important;
+        font-weight: 700 !important;
+        letter-spacing: 0.05em !important;
+        text-transform: uppercase;
+        padding-top: 0.55rem;
+        padding-bottom: 0.55rem;
+      }
+      table tbody tr {
+        transition: background-color 0.12s ease;
+      }
+      table tbody tr:hover {
+        background-color: rgba(27, 54, 93, 0.035);
+      }
+      html[data-theme="dark"] table tbody tr:hover {
+        background-color: rgba(255, 255, 255, 0.035);
+      }
+
+      /* Dark Mode Tinted Surfaces */
+      html[data-theme="dark"] .bg-red-50, html[data-theme="dark"] .bg-red-50\/50, html[data-theme="dark"] .bg-red-50\/60, html[data-theme="dark"] .bg-red-50\/70 { background-color: rgba(153, 27, 27, 0.22) !important; color: #fecaca !important; }
+      html[data-theme="dark"] .bg-amber-50, html[data-theme="dark"] .bg-amber-50\/30, html[data-theme="dark"] .bg-amber-50\/35, html[data-theme="dark"] .bg-amber-50\/40, html[data-theme="dark"] .bg-amber-50\/50, html[data-theme="dark"] .bg-amber-50\/60, html[data-theme="dark"] .bg-amber-50\/80 { background-color: rgba(146, 64, 14, 0.22) !important; color: #fde68a !important; }
+      html[data-theme="dark"] .bg-emerald-50, html[data-theme="dark"] .bg-emerald-50\/35, html[data-theme="dark"] .bg-emerald-50\/40, html[data-theme="dark"] .bg-emerald-50\/50 { background-color: rgba(22, 101, 52, 0.22) !important; color: #bbf7d0 !important; }
+      html[data-theme="dark"] .bg-blue-50, html[data-theme="dark"] .bg-blue-50\/40, html[data-theme="dark"] .bg-blue-50\/50, html[data-theme="dark"] .bg-blue-50\/60 { background-color: rgba(30, 58, 138, 0.24) !important; color: #bfdbfe !important; }
+
+      /* Subtle Scrollbars */
+      ::-webkit-scrollbar { width: 8px; height: 8px; }
+      ::-webkit-scrollbar-track { background: transparent; }
+      ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 9999px; }
+      ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.55); }
+    }
+  </style>
+  <style id="kms-grid-layout-fix">
+    @media screen {
+      .grid { display: grid !important; }
+      .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)) !important; }
+      .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+      .grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+      .grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+      @media (min-width: 640px) {
+        .sm\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+        .sm\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+        .sm\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+        .sm\:grid-cols-12 { grid-template-columns: repeat(12, minmax(0, 1fr)) !important; }
+        .sm\:col-span-2 { grid-column: span 2 / span 2 !important; }
+        .sm\:col-span-3 { grid-column: span 3 / span 3 !important; }
+        .sm\:col-span-4 { grid-column: span 4 / span 4 !important; }
+        .sm\:col-span-5 { grid-column: span 5 / span 5 !important; }
+        .sm\:col-span-6 { grid-column: span 6 / span 6 !important; }
+      }
+      @media (min-width: 768px) {
+        .md\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+        .md\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+        .md\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+      }
+      @media (min-width: 1024px) {
+        .lg\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+        .lg\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+        .lg\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+        .lg\:col-span-2 { grid-column: span 2 / span 2 !important; }
+      }
+    }
+  </style>
+  <style id="kms-uniform-scale">
+    @media screen {
+      /* Uniform Enterprise KMS Typography Scale across every page */
+      body {
+        font-size: 13px;
+        line-height: 1.45;
+      }
+
+      /* Sticky Header & Nav */
+      header h1 { font-size: 1rem !important; line-height: 1.2 !important; }
+      header p { font-size: 11px !important; }
+      #nav-groups button { font-size: 12.5px !important; padding: 0.36rem 0.78rem !important; }
+      #nav-subtabs button { font-size: 11.5px !important; padding: 0.28rem 0.68rem !important; }
+
+      /* Unified Page Hero Banners */
+      .sa-hero-banner { padding: 0.7rem 1rem !important; }
+      .sa-hero-banner h2 { font-size: 1rem !important; line-height: 1.25 !important; font-weight: 800 !important; }
+      .sa-hero-banner .text-xs { font-size: 11.5px !important; }
+      .sa-hero-banner .text-\[10px\] { font-size: 10px !important; }
+
+      /* Unified Card Headings & Text inside #app-main */
+      #app-main .kms-card h2 {
+        font-size: 1.05rem !important;
+        line-height: 1.3 !important;
+        font-weight: 800 !important;
+        color: var(--sa-navy, #1b365d);
+      }
+      html[data-theme="dark"] #app-main .kms-card h2 {
+        color: #f8fafc !important;
+      }
+      #app-main .kms-card h3 {
+        font-size: 0.8rem !important;
+        line-height: 1.3 !important;
+        font-weight: 800 !important;
+      }
+
+      /* Uniform Compact Buttons & Pills (stops oversized browser-default button text) */
+      #app-main button,
+      #kms-page-guide-host button {
+        font-size: 11.5px;
+        line-height: 1.25;
+      }
+      .kms-btn-primary,
+      .kms-btn-navy,
+      .kms-btn-ok,
+      .kms-btn-alt {
+        font-size: 11.5px !important;
+        line-height: 1.25 !important;
+        padding-top: 0.38rem;
+        padding-bottom: 0.38rem;
+      }
+
+      /* Compact, Crisp Metadata Badges & Chips */
+      #app-main span.rounded-full,
+      #app-main button.rounded-full,
+      .tag {
+        font-size: 10.5px !important;
+        line-height: 1.2 !important;
+        padding: 0.18rem 0.55rem !important;
+      }
+
+      /* Uniform Form Inputs & Selects */
+      #app-main input.kms-input,
+      #app-main select.kms-input,
+      #app-main textarea.kms-input {
+        font-size: 12px !important;
+        line-height: 1.35 !important;
+      }
+      #app-main input.kms-input:not([type="range"]),
+      #app-main select.kms-input {
+        min-height: 31px;
+        padding-top: 0.3rem;
+        padding-bottom: 0.3rem;
+      }
+
+      /* Uniform Clean Tables */
+      #app-main table th {
+        font-size: 10.5px !important;
+        padding: 0.48rem 0.65rem !important;
+      }
+      #app-main table td {
+        font-size: 12px !important;
+        padding: 0.48rem 0.65rem !important;
+      }
+
+      /* Tighter Vertical Rhythm */
+      #app-main { padding-top: 0.75rem !important; }
+      #kms-page-guide-host { padding-top: 0.65rem !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="kms-header sticky top-0  shadow-sm no-print z-50 shadow-md">
+    <div class="max-w-6xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-lg bg-[#b3122b] text-white flex items-center justify-center font-extrabold text-sm shadow">SA</div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold leading-tight">Community Meals KMS</h1>
+          <p class="text-xs opacity-85">The Salvation Army · Butler, PA · <span id="hdr-user">Signed out</span></p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <button id="btn-sync-pill" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center gap-1.5">
+          <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="sync-label">Local Mode</span>
+        </button>
+        <button id="btn-open-chat" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center gap-1">
+          <span>Chat</span>
+          <span id="chat-badge" class="hidden px-1.5 py-0.2 rounded-full bg-[#b3122b] text-white text-[10px] font-bold">0</span>
+        </button>
+        <button id="btn-switch-user" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold">Switch User</button>
+        <button id="btn-lock-app" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold">Lock</button>
+        <div class="relative">
+          <button id="btn-tools" type="button" class="px-2.5 py-1.5 rounded-lg bg-white text-[#1b365d] text-xs font-bold">Tools &#9662;</button>
+          <div id="tools-menu" class="hidden absolute right-0 mt-1.5 w-56 kms-card text-slate-800 dark:text-slate-100 shadow-xl py-1.5 z-40 text-xs">
+            <button id="btn-start-tour" type="button" class="w-full text-left px-3 py-2 hover:bg-black/5 font-bold text-[#b3122b]">Interactive Guided Tour</button>
+            <button id="btn-run-selftest" type="button" class="w-full text-left px-3 py-2 hover:bg-black/5 font-bold text-[#1f7a3d]">Run System Self-Test &amp; Report</button>
+            <button id="btn-undo" type="button" class="w-full text-left px-3 py-2 hover:bg-black/5 font-semibold">Undo Last Stock Change</button>
+            <button id="btn-text-size" type="button" class="w-full text-left px-3 py-2 hover:bg-black/5 font-semibold">Bigger Text</button>
+            <button id="btn-theme-toggle" type="button" class="w-full text-left px-3 py-2 hover:bg-black/5 font-semibold">Toggle Dark Mode</button>
+            <button id="btn-print-qr" type="button" class="w-full text-left px-3 py-2 hover:bg-black/5 font-semibold">Print QR Bin Labels</button>
+            <button id="btn-print-page" type="button" class="w-full text-left px-3 py-2 hover:bg-black/5 font-semibold">Print Current View (Letter)</button>
+            <button id="btn-backup" type="button" class="w-full text-left px-3 py-2 hover:bg-black/5 font-semibold">Backup / Restore</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5-Group Navigation -->
+    <nav class="bg-black/15 border-t border-white/10 overflow-x-auto no-scrollbar">
+      <div class="max-w-6xl mx-auto px-3 sm:px-5 py-1.5 flex items-center gap-1.5 min-w-max" id="nav-groups"></div>
+      <div class="max-w-6xl mx-auto px-3 sm:px-5 py-1.5 flex items-center gap-1.5 min-w-max border-t border-white/10" id="nav-subtabs"></div>
+    </nav>
+  </header>
+
+  <!-- Main Content -->
+  <main id="app-main" class="max-w-6xl w-full mx-auto px-3 sm:px-5 py-4 pb-24 md:pb-8 flex-1"></main>
+
+  <!-- Mobile Quick Dock -->
+  <div id="mobile-dock" class="md:hidden fixed bottom-0 inset-x-0 kms-card rounded-none border-x-0 border-b-0 z-30 px-2 py-1.5 flex justify-around items-center shadow-lg no-print"></div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm no-print"></div>
+
+  <!-- Reusable Modal -->
+  <div id="modal-backdrop" class="fixed inset-0 bg-black/65 z-[70] hidden items-start justify-center p-4 sm:pt-8 overflow-y-auto">
+    <div id="modal-box" class="kms-card shadow-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-5">
+      <div class="flex items-center justify-between border-b border-[var(--line)] pb-2.5 mb-3">
+        <h3 id="modal-title" class="text-base font-bold">Modal</h3>
+        <button id="modal-close" type="button" class="text-xl leading-none px-2 opacity-70 hover:opacity-100">&times;</button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Mandatory Force PIN Change Modal -->
+  <div id="pin-change-backdrop" class="fixed inset-0 bg-black/75 z-50 hidden items-center justify-center p-4 no-print">
+    <div class="kms-card shadow-2xl max-w-md w-full p-6 space-y-3">
+      <span class="tag tag-LOW">SECURITY REQUIRED</span>
+      <h3 class="text-lg font-bold">Set Your Personal PIN</h3>
+      <p id="pin-change-sub" class="text-xs opacity-75">Please choose a personal 6+ character PIN before continuing.</p>
+      <form id="form-force-pin" class="space-y-3">
+        <input name="newPin" type="password" required minlength="6" placeholder="New PIN (6+ characters)" class="kms-input w-full text-sm" />
+        <input name="confirmPin" type="password" required minlength="6" placeholder="Confirm New PIN" class="kms-input w-full text-sm" />
+        <div id="force-pin-err" class="text-xs font-bold text-red-600 hidden"></div>
+        <button type="submit" class="kms-btn-primary w-full py-2.5 text-sm">Save Personal PIN</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Mandatory First-Login Training Modal -->
+  <div id="training-backdrop" class="fixed inset-0 bg-black/75 z-50 hidden items-center justify-center p-4 no-print">
+    <div class="kms-card shadow-2xl max-w-lg w-full p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-[var(--line)] pb-2">
+        <div>
+          <span class="tag tag-OUT" id="trn-badge">REQUIRED TRAINING</span>
+          <h3 id="trn-title" class="text-base font-bold mt-1">Welcome</h3>
+        </div>
+        <span id="trn-step" class="text-xs opacity-70 font-semibold">1 / 1</span>
+      </div>
+      <div id="trn-body" class="text-sm whitespace-pre-line leading-relaxed"></div>
+      <div class="flex items-center justify-between pt-2 border-t border-[var(--line)]">
+        <button id="btn-trn-prev" type="button" class="kms-btn-alt px-3 py-1.5 text-xs">&larr; Back</button>
+        <button id="btn-trn-next" type="button" class="kms-btn-primary px-4 py-1.5 text-xs">Next &rarr;</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ES Module Entry Point -->
+  <script type="module" src="./js/app.js?v=1796745202005"></script>
+</body>
+</html>
