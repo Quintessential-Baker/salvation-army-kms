@@ -57,6 +57,16 @@ It is set to `com.quintessentialbaker.butlerkms`.
 
 Every time the website code changes, run `npm run sync` (or `npm run ios`) before building again. The app carries its own copy of the site, so changes reach the app only through a new build.
 
+### If the app sticks on a blank or splash screen
+
+1. In Terminal, in the project folder, run `npm run sync`. The app shows nothing if this step was skipped, because Xcode builds whatever was last copied into `ios/App/App/public`.
+2. In Xcode, choose **Product → Clean Build Folder**, then press **▶ Run** again.
+3. If a red box appears at the bottom of the screen, take a screenshot of it and send it.
+4. To see the full console:
+   1. On the iPhone, open **Settings → Apps → Safari → Advanced** and turn on **Web Inspector**.
+   2. On the Mac, open **Safari → Settings → Advanced** and tick **Show features for web developers**.
+   3. With the app running, open Safari's **Develop** menu, choose your iPhone, then **localhost**. The **Console** tab shows any errors.
+
 ## Part 4: Turn on push notifications (Apple key + Supabase)
 
 1. Go to <https://developer.apple.com/account/resources/authkeys/list> and click **+**.

@@ -73,6 +73,10 @@ for (const [re, rep] of swaps) {
   if (!re.test(html)) throw new Error('build-www: index.html no longer matches ' + re + ' (update scripts/build-www.mjs)');
   html = html.replace(re, rep);
 }
+// Start-up error banner (see scripts/boot-guard.js)
+const bootGuard = '<script>\n' + readFileSync(join(root, 'scripts', 'boot-guard.js'), 'utf8') + '</script>';
+html = html.replace(/<head>/, '<head>\n' + bootGuard);
+
 const leftover = html.match(/<(?:script|link)[^>]+(?:src|href)="https?:\/\/[^"]+"/g);
 if (leftover) throw new Error('build-www: index.html still loads from the internet:\n' + leftover.join('\n'));
 writeFileSync(join(www, 'index.html'), html);
