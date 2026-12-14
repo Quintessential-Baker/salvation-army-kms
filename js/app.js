@@ -26,6 +26,7 @@ import { renderDashboard } from './views/dashboard.js?v=1796209132305';
 import { renderStock } from './views/stock.js?v=1796214843984';
 import { renderOrders } from './views/orders.js?v=1796212636847';
 import { VENDOR_CATALOG, getCatalogMetaForItem, getEffectiveUnitPrice, committedAndNetAvailable } from './state.js';
+import { isNativeApp, scanBarcodeNative, initNativeShell, onUserSignedIn, offlineSignInAvailable, rememberOfflinePin, forgetOfflinePin, verifyOfflinePin } from './native.js';
 import { renderReceive, showDonationTaxReceiptModal } from './views/receive.js';
 import { renderMenu, showMenuPrintSuiteModal, showBulkMenuModal } from './views/menu.js?v=1796209132305';
 import { renderPrep } from './views/prep.js?v=1796183200660';
@@ -535,8 +536,16 @@ function buildNotifyLinks(recipients, subject, body) {
   return { mailHref, emails, hasContacts: emails.length > 0 };
 }
 
+function sendPushAlert(recipients, subject, text) {
+  // Phone / tablet push for anyone signed in to the iOS or Android app (see supabase/functions/send-push).
+  const userIds = Array.from(new Set((recipients || []).map(r => r && r.id).filter(Boolean).map(String)));
+  if (!sbClient || !userIds.length) return;
+  edgeFetch('send-push', { body: JSON.stringify({ user_ids: userIds, title: subject, body: text }) }).catch(() => {});
+}
+
 async function sendBackgroundAlert(recipients, subject, text) {
   if (!sbClient) return false;
+  sendPushAlert(recipients, subject, text);
   const uniqueTo = Array.from(new Set((recipients || []).map(r => r.email).filter(Boolean)));
   if (!uniqueTo.length) return false;
   try {
@@ -1638,6 +1647,17 @@ document.addEventListener('click', (e) => {
   }
   if (e.target.id === 'btn-scan-recipe-qr') {
     const wrap = document.getElementById('rec-qr-wrap');
+    if (isNativeApp()) {
+      scanBarcodeNative().then(txt => {
+        if (txt === null) { showToast('Camera scanner unavailable — type recipe name or ID in search box', 'warn'); return; }
+        if (!txt) return;
+        const clean = String(txt).trim().toLowerCase();
+        const match = state.recipes.find(r => r.id.toLowerCase() === clean || r.name.toLowerCase().includes(clean));
+        if (match) { state.selectedRecipeId = match.id; state._recSearch = ''; render(); showToast('Loaded recipe: ' + match.name); }
+        else showToast('No recipe matched QR: ' + txt, 'warn');
+      }).catch(err => showToast((err && err.message) || 'Camera unavailable — use Search box', 'warn'));
+      return;
+    }
     if (!window.Html5Qrcode) { showToast('Camera scanner unavailable — type recipe name or ID in search box', 'warn'); return; }
     if (wrap) wrap.classList.remove('hidden');
     try {
@@ -2776,18 +2796,40 @@ document.addEventListener('submit', (e) => {
       saveState();
       closeModal();
       render();
+      onUserSignedIn();
     };
     if (!u) return;
     if (sbClient) {
-      rpcLogin(u.id, pin).then(res => {
+      rpcLogin(u.id, pin).then(async res => {
         if (!res || !res.ok) {
-          if (res && (res.error === 'bad_pin' || res.error === 'locked')) { logActivity('LOGIN FAILED', `${res.error === 'locked' ? 'Locked-out' : 'Incorrect'} PIN attempt for ${u.name}`); saveState(); }
+          if (res && (res.error === 'bad_pin' || res.error === 'locked')) { logActivity('LOGIN FAILED', `${res.error === 'locked' ? 'Locked-out' : 'Incorrect'} PIN attempt for ${u.name}`); saveState(); forgetOfflinePin(u.id); }
+          if ((!res || res.error === 'network') && offlineSignInAvailable()) {
+            // No connection: the app can sign in someone who signed in online on this device in the last 30 days.
+            const off = await verifyOfflinePin(u.id, pin);
+            if (off.ok) {
+              if (off.role) u.role = normalizeRole(off.role);
+              logActivity('LOGIN', `${u.name} signed in offline on this device`);
+              finishLogin();
+              showToast('Signed in offline. Changes will sync when the connection is back.', 'warn');
+              return;
+            }
+            const offMsg = {
+              none: 'No connection. Offline sign-in works only after you have signed in online on this device.',
+              expired: 'No connection, and your offline sign-in has expired (30 days). Connect to the internet to sign in.',
+              bad_pin: 'Incorrect PIN.',
+              too_many: 'Too many incorrect PINs. Connect to the internet to sign in.'
+            }[off.error];
+            if (off.error === 'bad_pin' || off.error === 'too_many') { logActivity('LOGIN FAILED', `Incorrect offline PIN attempt for ${u.name}`); saveState(); }
+            showErr(offMsg || pinErrorText(res));
+            return;
+          }
           showErr(pinErrorText(res));
           return;
         }
         setSessionPin(pin); if (typeof initSupabase === "function") initSupabase();
         u.must_change_pin = !!res.must_change_pin;
         if (res.role) u.role = normalizeRole(res.role);
+        if (!u.must_change_pin) rememberOfflinePin(u.id, pin, u.role); else forgetOfflinePin(u.id);
         finishLogin();
       });
       return;
@@ -2812,6 +2854,7 @@ document.addEventListener('submit', (e) => {
       if (!sessionPin) { requireRelogin(); return; }
       rpcSetPin(u.id, sessionPin, u.id, p1, false).then(res => {
         if (!res || !res.ok) { err.textContent = pinErrorText(res); err.classList.remove('hidden'); return; }
+        rememberOfflinePin(u.id, p1, u.role);
         setSessionPin(p1);
         u.must_change_pin = false;
         saveState();
@@ -4036,6 +4079,8 @@ maybeAutoStartInteractiveTour();
 pruneExpiredAlerts();
 render();
 initSupabase();
+window.kmsOpenTab = (tab) => { if (getAllowedTabs(getActiveUser()).includes(tab)) { state.activeTab = tab; render(); } };
+initNativeShell();
 setInterval(checkScheduledAlerts, 15000);
 
 // === SECTION 3: UNIFIED WEEKLY/MONTHLY ORDERING EVENT HANDLERS ===

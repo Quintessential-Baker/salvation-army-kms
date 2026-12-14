@@ -39,6 +39,10 @@ python3 -m http.server 8000
 
 Open `http://localhost:8000` in your browser. Pushing to `main` updates GitHub Pages (and any connected hosting project).
 
+### iPhone, iPad & Android app
+
+The same code ships as a native app (offline use, native camera scanner, push notifications) through Capacitor. Run `npm install`, then `npm run ios` on a Mac with Xcode. Full step-by-step setup, push notification keys, TestFlight and App Store release: [`docs/IOS_APP_SETUP.md`](./docs/IOS_APP_SETUP.md).
+
 ---
 
 ## Documentation & Security
@@ -46,5 +50,6 @@ Open `http://localhost:8000` in your browser. Pushing to `main` updates GitHub P
 - [`docs/OPERATIONS_QUICKSTART.md`](./docs/OPERATIONS_QUICKSTART.md) — Daily shift and routine kitchen guide
 - [`docs/KITCHEN_HANDBOOK_AND_SOPS.md`](./docs/KITCHEN_HANDBOOK_AND_SOPS.md) — Food safety, labeling, storage, and ordering SOPs
 - [`docs/SUPABASE_SETUP.md`](./docs/SUPABASE_SETUP.md) — Database schema and configuration notes
+- [`docs/IOS_APP_SETUP.md`](./docs/IOS_APP_SETUP.md) — iPhone / iPad app build, push notifications, TestFlight & App Store
 - [`SECURITY.md`](./SECURITY.md) — Client key and PIN/account security guidelines
 - [`LICENSE`](./LICENSE) & [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md) — Licensing and third-party notices
