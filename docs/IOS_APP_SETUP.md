@@ -1,6 +1,6 @@
 # iPhone & iPad App: Setup, Testing and App Store
 
-The KMS website is also packaged as a native app. It shows as **SA Kitchen** on the home screen and is listed as **Salvation Army KMS** on the App Store with [Capacitor](https://capacitorjs.com).
+The KMS website is also packaged as a native app, built with [Capacitor](https://capacitorjs.com). It shows as **SA Kitchen** on the home screen and is listed as **Salvation Army KMS** on the App Store.
 The website on GitHub Pages keeps working exactly as before. The app adds:
 
 - **Offline use:** every library, style and font ships inside the app. Changes made while offline are saved on the device and uploaded when the connection returns.
