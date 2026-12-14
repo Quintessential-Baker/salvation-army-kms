@@ -1,10 +1,11 @@
 # iPhone & iPad App: Setup, Testing and App Store
 
-The KMS website is also packaged as a native app with [Capacitor](https://capacitorjs.com).
+The KMS website is also packaged as a native app. It shows as **SA Kitchen** on the home screen and is listed as **Salvation Army KMS** on the App Store with [Capacitor](https://capacitorjs.com).
 The website on GitHub Pages keeps working exactly as before. The app adds:
 
 - **Offline use:** every library, style and font ships inside the app. Changes made while offline are saved on the device and uploaded when the connection returns.
 - **Camera:** the recipe QR scanner uses the native camera scanner. A photo helper (`takePhotoNative` in `js/native.js`) is ready for any screen that needs photos.
+- **Offline sign-in:** anyone who has signed in online on a device can sign in there without a connection for 30 days. A salted hash of their PIN (never the PIN itself) is kept in the iPhone Keychain or Android Keystore. Five wrong PINs erase it, and the next sign-in must be online.
 - **Push notifications:** every alert the KMS already emails (PO and recipe approvals, urgent messages, low stock, temperature and other smart alerts, the weekly digest) is also sent as a push notification to that person's phone or iPad.
 
 | Path | What it is |
@@ -107,7 +108,7 @@ Every time the website code changes, run `npm run sync` (or `npm run ios`) befor
 
 ## Known limits (phase 1)
 
-- **Signing in needs a connection.** PINs are checked by Supabase. Once signed in, the app keeps working offline.
+- **Offline sign-in has limits.** It only works for someone who signed in online on that device in the last 30 days. If an admin resets or deactivates someone's PIN, the old PIN keeps working offline on that person's devices until they next connect, or for up to 30 days.
 - **Offline edits use "last save wins."** When a device reconnects, its offline changes are uploaded before it downloads the latest data. If two devices change the same records while both are offline, the one that reconnects last wins.
 - **Smart alerts are sent from whichever signed-in device runs the check**, the same as the website does today. Reminders at fixed times (such as shift reminders) would need a scheduled server job, which is a follow-up.
 - **Android, Apple Watch and Apple TV** are later phases. The Android project is already here but needs Firebase set up before it can receive pushes.

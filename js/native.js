@@ -48,7 +48,7 @@ export async function scanBarcodeNative() {
   } catch (e) {
     const msg = String((e && (e.message || e.code)) || '');
     if (/cancel/i.test(msg)) return '';
-    if (/permission|denied/i.test(msg)) throw new Error('Camera permission is off. Turn it on in Settings → Salvation Army KMS → Camera.');
+    if (/permission|denied/i.test(msg)) throw new Error('Camera permission is off. Turn it on in Settings → SA Kitchen → Camera.');
     throw e;
   }
 }
@@ -142,4 +142,80 @@ export function initNativeShell() {
   try { const splash = plugin('SplashScreen'); if (splash) splash.hide(); } catch (_) {}
 
   if (state && state.activeUserId && !state.isLocked) initPushNotifications();
+}
+
+// ---------------------------------------------------------------------------
+// Offline sign-in (app only)
+// After a successful online sign-in, a salted PBKDF2 hash of the PIN is kept in the
+// iOS Keychain / Android Keystore. With no connection, that person can sign in on this
+// device for up to 30 days after their last online sign-in. Five wrong PINs in a row
+// erase the saved hash, so the next sign-in has to be online again.
+// ---------------------------------------------------------------------------
+const OFFLINE_PIN_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+const OFFLINE_PIN_MAX_FAILS = 5;
+const OFFLINE_PIN_ITERATIONS = 210000;
+const offlineKey = (userId) => 'kms-offline-pin:' + String(userId);
+const failKey = (userId) => 'kms-offline-pin-fails:' + String(userId);
+
+const toB64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+async function pbkdf2(pin, salt, iterations) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(pin)), 'PBKDF2', false, ['deriveBits']);
+  return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, key, 256);
+}
+
+function sameBytes(a, b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+
+export function offlineSignInAvailable() {
+  return isNativeApp() && !!plugin('SecureStoragePlugin') && !!(window.crypto && crypto.subtle);
+}
+
+export async function rememberOfflinePin(userId, pin, role) {
+  if (!offlineSignInAvailable() || !userId || !pin) return;
+  try {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const hash = await pbkdf2(pin, salt, OFFLINE_PIN_ITERATIONS);
+    const record = { v: 1, salt: toB64(salt), hash: toB64(hash), iter: OFFLINE_PIN_ITERATIONS, verifiedAt: Date.now(), role: role || '' };
+    await plugin('SecureStoragePlugin').set({ key: offlineKey(userId), value: JSON.stringify(record) });
+    try { localStorage.removeItem(failKey(userId)); } catch (_) {}
+  } catch (e) { console.warn('Could not save offline sign-in', e); }
+}
+
+export async function forgetOfflinePin(userId) {
+  if (!offlineSignInAvailable() || !userId) return;
+  try { await plugin('SecureStoragePlugin').remove({ key: offlineKey(userId) }); } catch (_) {}
+  try { localStorage.removeItem(failKey(userId)); } catch (_) {}
+}
+
+// Resolves { ok: true, role } or { ok: false, error: 'none' | 'expired' | 'bad_pin' | 'too_many' }.
+export async function verifyOfflinePin(userId, pin) {
+  if (!offlineSignInAvailable()) return { ok: false, error: 'none' };
+  let record = null;
+  try {
+    const res = await plugin('SecureStoragePlugin').get({ key: offlineKey(userId) });
+    record = JSON.parse(res.value);
+  } catch (_) { return { ok: false, error: 'none' }; }
+  if (!record || !record.salt || !record.hash) return { ok: false, error: 'none' };
+  if (!(Date.now() - Number(record.verifiedAt || 0) <= OFFLINE_PIN_MAX_AGE_MS)) {
+    await forgetOfflinePin(userId);
+    return { ok: false, error: 'expired' };
+  }
+  const hash = new Uint8Array(await pbkdf2(pin, fromB64(record.salt), Number(record.iter) || OFFLINE_PIN_ITERATIONS));
+  if (sameBytes(hash, fromB64(record.hash))) {
+    try { localStorage.removeItem(failKey(userId)); } catch (_) {}
+    return { ok: true, role: record.role || '' };
+  }
+  let fails = 0;
+  try { fails = (Number(localStorage.getItem(failKey(userId))) || 0) + 1; localStorage.setItem(failKey(userId), String(fails)); } catch (_) {}
+  if (fails >= OFFLINE_PIN_MAX_FAILS) {
+    await forgetOfflinePin(userId);
+    return { ok: false, error: 'too_many' };
+  }
+  return { ok: false, error: 'bad_pin' };
 }
