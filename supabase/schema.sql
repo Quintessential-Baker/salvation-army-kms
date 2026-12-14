@@ -358,3 +358,4 @@ begin
     end if;
   end loop;
 end $$;
+-- Push notifications for the iOS / Android app: see supabase/push_notifications.sql

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Salvation Army KMS</string>
+    <string name="title_activity_main">Salvation Army KMS</string>
+    <string name="package_name">com.quintessentialbaker.butlerkms</string>
+    <string name="custom_url_scheme">com.quintessentialbaker.butlerkms</string>
+</resources>

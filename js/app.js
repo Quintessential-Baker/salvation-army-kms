@@ -26,6 +26,7 @@ import { renderDashboard } from './views/dashboard.js?v=1796209132305';
 import { renderStock } from './views/stock.js?v=1796214843984';
 import { renderOrders } from './views/orders.js?v=1796212636847';
 import { VENDOR_CATALOG, getCatalogMetaForItem, getEffectiveUnitPrice, committedAndNetAvailable } from './state.js';
+import { isNativeApp, scanBarcodeNative, initNativeShell, onUserSignedIn } from './native.js';
 import { renderReceive, showDonationTaxReceiptModal } from './views/receive.js';
 import { renderMenu, showMenuPrintSuiteModal, showBulkMenuModal } from './views/menu.js?v=1796209132305';
 import { renderPrep } from './views/prep.js?v=1796183200660';
@@ -535,8 +536,16 @@ function buildNotifyLinks(recipients, subject, body) {
   return { mailHref, emails, hasContacts: emails.length > 0 };
 }
 
+function sendPushAlert(recipients, subject, text) {
+  // Phone / tablet push for anyone signed in to the iOS or Android app (see supabase/functions/send-push).
+  const userIds = Array.from(new Set((recipients || []).map(r => r && r.id).filter(Boolean).map(String)));
+  if (!sbClient || !userIds.length) return;
+  edgeFetch('send-push', { body: JSON.stringify({ user_ids: userIds, title: subject, body: text }) }).catch(() => {});
+}
+
 async function sendBackgroundAlert(recipients, subject, text) {
   if (!sbClient) return false;
+  sendPushAlert(recipients, subject, text);
   const uniqueTo = Array.from(new Set((recipients || []).map(r => r.email).filter(Boolean)));
   if (!uniqueTo.length) return false;
   try {
@@ -1638,6 +1647,17 @@ document.addEventListener('click', (e) => {
   }
   if (e.target.id === 'btn-scan-recipe-qr') {
     const wrap = document.getElementById('rec-qr-wrap');
+    if (isNativeApp()) {
+      scanBarcodeNative().then(txt => {
+        if (txt === null) { showToast('Camera scanner unavailable — type recipe name or ID in search box', 'warn'); return; }
+        if (!txt) return;
+        const clean = String(txt).trim().toLowerCase();
+        const match = state.recipes.find(r => r.id.toLowerCase() === clean || r.name.toLowerCase().includes(clean));
+        if (match) { state.selectedRecipeId = match.id; state._recSearch = ''; render(); showToast('Loaded recipe: ' + match.name); }
+        else showToast('No recipe matched QR: ' + txt, 'warn');
+      }).catch(err => showToast((err && err.message) || 'Camera unavailable — use Search box', 'warn'));
+      return;
+    }
     if (!window.Html5Qrcode) { showToast('Camera scanner unavailable — type recipe name or ID in search box', 'warn'); return; }
     if (wrap) wrap.classList.remove('hidden');
     try {
@@ -2776,6 +2796,7 @@ document.addEventListener('submit', (e) => {
       saveState();
       closeModal();
       render();
+      onUserSignedIn();
     };
     if (!u) return;
     if (sbClient) {
@@ -4036,6 +4057,8 @@ maybeAutoStartInteractiveTour();
 pruneExpiredAlerts();
 render();
 initSupabase();
+window.kmsOpenTab = (tab) => { if (getAllowedTabs(getActiveUser()).includes(tab)) { state.activeTab = tab; render(); } };
+initNativeShell();
 setInterval(checkScheduledAlerts, 15000);
 
 // === SECTION 3: UNIFIED WEEKLY/MONTHLY ORDERING EVENT HANDLERS ===

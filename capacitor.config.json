@@ -1,0 +1,23 @@
+{
+  "appId": "com.quintessentialbaker.butlerkms",
+  "appName": "Salvation Army KMS",
+  "webDir": "www",
+  "backgroundColor": "#1b365d",
+  "ios": {
+    "contentInset": "never",
+    "preferredContentMode": "mobile"
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": false,
+      "backgroundColor": "#1b365d",
+      "showSpinner": false
+    },
+    "PushNotifications": {
+      "presentationOptions": ["badge", "sound", "alert"]
+    }
+  }
+}

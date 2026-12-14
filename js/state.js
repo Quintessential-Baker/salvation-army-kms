@@ -300,11 +300,32 @@ export function cloudManaged() {
   return !!state.cloudManaged;
 }
 
+// Offline support: changes a signed-in user saves while the cloud is confirmed unreachable are
+// flagged, then uploaded first when the connection comes back, before cloud data is read in
+// over them. Only a device that has loaded cloud data before can flag changes, so a fresh
+// install's starter data never overwrites the cloud. Sync stays whole-table, last write wins.
+const PENDING_SYNC_KEY = STORAGE_KEY + ':pending-sync';
+const LAST_CLOUD_SYNC_KEY = STORAGE_KEY + ':last-cloud-sync';
+let offlineConfirmed = false;
+function markPendingSync(on) {
+  try { if (on) localStorage.setItem(PENDING_SYNC_KEY, String(Date.now())); else localStorage.removeItem(PENDING_SYNC_KEY); } catch (_) {}
+}
+function userChangeCanFlag() {
+  let hasCloudCopy = false;
+  try { hasCloudCopy = !!localStorage.getItem(LAST_CLOUD_SYNC_KEY); } catch (_) {}
+  return !!(state.cloudManaged && hasCloudCopy && state.activeUserId && !state.isLocked);
+}
+export function hasPendingSync() {
+  try { return !!localStorage.getItem(PENDING_SYNC_KEY); } catch (_) { return false; }
+}
+
 export function saveState() {
   try { enforceDataAccuracy(); } catch (_) {}
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch (e) {}
+  const offlineNow = offlineConfirmed || (typeof navigator !== 'undefined' && navigator.onLine === false);
+  if (offlineNow && userChangeCanFlag()) markPendingSync(true);
   syncToSupabase();
 }
 
@@ -1058,7 +1079,7 @@ export async function syncToSupabase() {
         id: a.id, audit_date: a.audit_date, auditor: a.auditor || 'Unknown', zone: a.zone || 'ALL', rows: a.rows || []
       })), { onConflict: 'id' });
     }
-    await sbClient.from('kms_settings').upsert({
+    const { error: lastErr } = await sbClient.from('kms_settings').upsert({
       key: 'suggestions',
       value: {
         recipeSuggestions: (state.recipeSuggestions || []).slice(0, 50),
@@ -1068,7 +1089,9 @@ export async function syncToSupabase() {
       },
       updated_at: new Date().toISOString()
     }, { onConflict: 'key' });
-  } catch (e) {}
+    if (lastErr) { if (userChangeCanFlag()) markPendingSync(true); return false; }
+    return true;
+  } catch (e) { if (userChangeCanFlag()) markPendingSync(true); return false; }
 }
 
 let sbRealtimeChannel = null;
@@ -1079,11 +1102,21 @@ export async function refreshFromCloud() {
   if (!sbClient || sbRefreshing) return;
   sbRefreshing = true;
   try {
-    const { data: invData, error } = await sbClient.from('kms_inventory_items').select('*');
+    let { data: invData, error } = await sbClient.from('kms_inventory_items').select('*');
     if (error) {
+      offlineConfirmed = true;
       syncStatus = 'local';
       updateSyncUI();
       return;
+    }
+    offlineConfirmed = false;
+    if (hasPendingSync() && invData && invData.length > 0) {
+      // Back online with offline edits: upload them before reading the cloud copy.
+      syncStatus = 'live';
+      updateSyncUI();
+      if (await syncToSupabase()) markPendingSync(false);
+      const again = await sbClient.from('kms_inventory_items').select('*');
+      if (!again.error && again.data) invData = again.data;
     }
     if (invData && invData.length > 0) {
       const [recR, mpR, poR, txAll, tagR, chkR, usrR, annR, msgR, safR, actR, setR, audR] = await Promise.all([
@@ -1159,6 +1192,7 @@ export async function refreshFromCloud() {
         safR.data.forEach(s => { state.safetyLogs[s.log_date] = s; });
       }
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      try { localStorage.setItem(LAST_CLOUD_SYNC_KEY, new Date().toISOString()); } catch (e) {}
     } else {
       syncStatus = 'live';
       await syncToSupabase();
